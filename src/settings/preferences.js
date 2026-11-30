@@ -52,9 +52,21 @@ function decodePreferences_(text) {
   });
 }
 
+/**
+ * Settings saved by an earlier version, made valid for this one before they are checked:
+ * templates lose placeholders that no longer exist. Used for stored and imported settings.
+ */
+function upgradeSavedPreferences_(settings) {
+  ["rosterTitleTemplate", "colleagueTitleTemplate", "descriptionTemplate"].forEach(function (name) {
+    if (typeof settings[name] == "string")
+      settings[name] = withoutRetiredPlaceholders_(settings[name]);
+  });
+  return settings;
+}
+
 function readUserPreferences_(properties) {
   var saved = properties ? properties.preferences : userPrp.getProperty("preferences");
-  var overrides = saved ? decodePreferences_(saved) : {};
+  var overrides = upgradeSavedPreferences_(saved ? decodePreferences_(saved) : {});
   validatePreferences_(overrides);
   // Error emails are on by default since version 27. Settings saved before then stored
   // "off" only because it was preset, so it counts once the person saves it again.

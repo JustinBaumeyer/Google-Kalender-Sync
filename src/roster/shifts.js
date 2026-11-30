@@ -38,8 +38,6 @@ function parseShiftToCal_(shift, legend, teamIndex) {
     }
   });
 
-  var tagesbemerkung = shift.data.rosterDetails.tagesbemerkung; // day-level note, applies to every block
-
   var result = [];
   blocks.forEach((block) => {
     var leg = legend[block.shortName] || {};
@@ -61,7 +59,6 @@ function parseShiftToCal_(shift, legend, teamIndex) {
         name: leg.longName,
         typ: shiftType,
         bemerkung: block.remark,
-        tagesbemerkung: tagesbemerkung,
         crew: crew,
         start: block.start,
         end: block.end,
@@ -122,15 +119,7 @@ function consolidateShiftBlocks_(blocks) {
 }
 
 /** Fields that collect several values; consolidated blocks keep each value once. */
-var shiftListFields = [
-  "bemerkung",
-  "tagesbemerkung",
-  "team",
-  "ablösung",
-  "übernahme",
-  "anschluss",
-  "hinweis"
-];
+var shiftListFields = ["bemerkung", "team", "ablösung", "übernahme", "anschluss", "hinweis"];
 
 function addUnique_(list, value) {
   if (value && list.indexOf(value) == -1) list.push(value);
@@ -141,7 +130,7 @@ function addUnique_(list, value) {
  * through here; a block without start and end is an all-day duty.
  *
  * @param {Object} duty - code, arbeitsplatz, rolle, name, typ, person, bemerkung,
- *   tagesbemerkung, hinweis, crew ({team, ablösung, übernahme}), start, end,
+ *   hinweis, crew ({team, ablösung, übernahme}), start, end,
  *   transparent and optionally uid, colleague, tentative, keepSeparate.
  */
 function shiftBlock_(duty) {
@@ -167,7 +156,6 @@ function shiftBlock_(duty) {
       typ: String(duty.typ || ""),
       person: String(duty.person || ""),
       bemerkung: list(duty.bemerkung),
-      tagesbemerkung: list(duty.tagesbemerkung),
       team: list(crew.team),
       ablösung: list(crew.ablösung),
       übernahme: list(crew.übernahme),
@@ -182,7 +170,7 @@ function shiftTemplateValues_(block, timeless) {
   ["team", "ablösung", "übernahme", "anschluss"].forEach(function (name) {
     values[name] = block.fields[name].join(", ");
   });
-  ["bemerkung", "tagesbemerkung", "hinweis"].forEach(function (name) {
+  ["bemerkung", "hinweis"].forEach(function (name) {
     values[name] = block.fields[name].join("\n");
   });
   if (block.start && !timeless) {

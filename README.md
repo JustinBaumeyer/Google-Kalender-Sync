@@ -7,7 +7,7 @@ eine Person aus der eigenen ROSTER-Teamübersicht auswählen. Deren erkennbare D
 werden mit den Planzeiten aus der Dienstlegende übernommen. Flexible oder
 unvollständige Zeitangaben werden als ganztägig angezeigt. Individuelle Änderungen
 am einzelnen Dienst sind aus der Legende nicht ersichtlich. Die Optionen für
-Teampartner, Ablösung und Übernahme gelten auch für ausgewählte Personen. **Ablösung** nennt,
+Teampartner, Ablösung und Übernahme gelten auch für Dienstpläne anderer Personen. **Ablösung** nennt,
 wer auf derselben Zuordnung beginnt, wenn der Dienst endet; **Übernahme** nennt umgekehrt, wessen
 Dienst endet, wenn er beginnt, also wen man ablöst. Es gibt dafür keine eigenen Schalter: Die App
 ermittelt sie aus der Teamübersicht, sobald eine Vorlage `{team}`, `{ablösung}` oder
@@ -16,12 +16,13 @@ ermittelt sie aus der Teamübersicht, sobald eine Vorlage `{team}`, `{ablösung}
 ### Titel und Beschreibung anpassen
 
 Unter Einstellungen → **Titel und Beschreibung anpassen** lassen sich der Titel eigener Dienste,
-der Titel ausgewählter Personen und die Beschreibung aller Dienst-Termine als Vorlage festlegen.
-Sie gelten für Dienste aus dem eigenen Dienstplan, vorläufige Dienste und ausgewählte Personen,
+der Titel für Dienstpläne anderer Personen und die Beschreibung aller Dienst-Termine als Vorlage
+festlegen.
+Sie gelten für Dienste aus dem eigenen Dienstplan, vorläufige Dienste und Dienstpläne anderer Personen,
 nicht für Abwesenheiten, Einsatzwünsche oder Kalender-Abos.
 
 - `{name}` setzt einen Wert ein: `{code}`, `{arbeitsplatz}`, `{rolle}`, `{name}`, `{typ}`,
-  `{beginn}`, `{ende}`, `{dauer}`, `{person}`, `{bemerkung}`, `{tagesbemerkung}`, `{team}`,
+  `{beginn}`, `{ende}`, `{dauer}`, `{person}`, `{bemerkung}`, `{team}`,
   `{ablösung}`, `{übernahme}`, `{anschluss}` und `{hinweis}`.
 - Ein Teil in eckigen Klammern entfällt, wenn alle Platzhalter darin leer sind:
   `[Team: {team}]` verschwindet ohne Teampartner. Eckige Klammern ohne Platzhalter bleiben Text.

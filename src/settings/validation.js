@@ -48,7 +48,7 @@ function validatePreferences_(settings) {
     throw new Error("Die erlaubte Lücke darf nicht negativ sein");
   [
     ["rosterTitleTemplate", "Titelvorlage für eigene Dienste", 300],
-    ["colleagueTitleTemplate", "Titelvorlage für ausgewählte Personen", 300],
+    ["colleagueTitleTemplate", "Titelvorlage für Dienstpläne anderer Personen", 300],
     ["descriptionTemplate", "Beschreibungsvorlage", 3000]
   ].forEach(function (row) {
     var template = settings[row[0]];

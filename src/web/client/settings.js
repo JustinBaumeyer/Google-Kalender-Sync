@@ -152,9 +152,13 @@ function renderTemplateEditor() {
     controls = {};
   let target = null;
   const fields = [
-    ["rosterTitleTemplate", "Titel eigener Dienste"],
-    ["colleagueTitleTemplate", "Titel ausgewählter Personen"],
-    ["descriptionTemplate", "Beschreibung"]
+    ["rosterTitleTemplate", "Titel eigener Dienste", "Auch für vorläufige Dienste."],
+    [
+      "colleagueTitleTemplate",
+      "Titel für Dienstpläne anderer Personen",
+      "Für Quellen „Dienstplan einer anderen Person“."
+    ],
+    ["descriptionTemplate", "Beschreibung", "Für alle Dienst-Termine."]
   ];
   const unknown = (control) =>
     unknownTemplatePlaceholders_(control.value).map((name) => "{" + name + "}");
@@ -182,11 +186,12 @@ function renderTemplateEditor() {
       element("pre", renderTemplate_(controls.descriptionTemplate.value, values)),
       element(
         "small",
-        "Ausgewählte Person: " + renderTitleTemplate_(controls.colleagueTitleTemplate.value, values)
+        "Dienstplan einer anderen Person: " +
+          renderTitleTemplate_(controls.colleagueTitleTemplate.value, values)
       )
     );
   };
-  fields.forEach(([name, title]) => {
+  fields.forEach(([name, title, help]) => {
     const control = name === "descriptionTemplate" ? element("textarea") : input("text");
     control.value = current.settings[name];
     control.spellcheck = false;
@@ -194,7 +199,7 @@ function renderTemplateEditor() {
     if (name === "descriptionTemplate") {
       control.rows = 10;
     }
-    field(box, title, control);
+    field(box, title, control, help);
     if (name === "descriptionTemplate") control.parentElement.classList.add("wide");
     control.addEventListener("focus", () => (target = control));
     control.addEventListener("input", update);
