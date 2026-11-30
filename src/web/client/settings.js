@@ -70,6 +70,11 @@ function renderFields() {
       "addRelief",
       "Ablösung anzeigen",
       "Zeigt sichtbare Dienste derselben Zuordnung, die laut Planzeiten zum Dienstende beginnen. Ohne eindeutige Uhrzeiten wird keine Ablösung abgeleitet."
+    ],
+    [
+      "addTentativeRoster",
+      "Vorläufige Dienste übernehmen",
+      "Für Monate, deren Dienstplan noch nicht veröffentlicht ist: Deine Dienste aus der Teamübersicht erscheinen mit „Vorläufig:“ im Titel und mit Planzeiten aus der Legende. Nach der Veröffentlichung ersetzt der echte Dienstplan sie."
     ]
   ].forEach((args) => toggle(roster, ...args));
   [

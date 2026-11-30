@@ -9,6 +9,16 @@ unvollständige Zeitangaben werden als ganztägig angezeigt. Individuelle Änder
 am einzelnen Dienst sind aus der Legende nicht ersichtlich. Die Optionen für
 Teampartner und Ablösung gelten auch für ausgewählte Personen.
 
+**Vorläufige Dienste übernehmen** ergänzt den eigenen Dienstplan um Monate, die noch nicht
+veröffentlicht sind, die Teamübersicht aber schon zeigt. Als unveröffentlicht gilt ein Monat
+ab dem laufenden Monat, solange der eigene Dienstplan darin keinen einzigen Dienst enthält.
+Die eigenen Dienste aus der Teamübersicht erscheinen dann mit „Vorläufig:“ im Titel und den
+Planzeiten aus der Dienstlegende, Teampartner und Ablösung eingeschlossen. Nach der
+Veröffentlichung ersetzt der echte Dienstplan sie: Ein Dienst mit gleichem Kürzel und gleichen
+Zeiten behält seinen Termin, alle anderen vorläufigen Termine werden entfernt. Solange
+vorläufige Dienste gebraucht werden, muss die Teamübersicht vollständig laden; sonst bleibt
+der Kalender in diesem Lauf unverändert, statt vorläufige Termine zu löschen.
+
 ## Übersicht im Webinterface
 
 Die Startansicht zeigt den Zustand der Synchronisierung auf einen Blick: aktiv, pausiert,

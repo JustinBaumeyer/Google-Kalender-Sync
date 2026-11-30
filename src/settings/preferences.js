@@ -24,6 +24,7 @@ var preferenceDefaults = {
   addTeamPartner: false,
   rosterPlanningGroups: [],
   addRelief: false,
+  addTentativeRoster: false,
   addYearSummary: false,
   summaryYear: "2024",
   rosterUrl: "https://dienstplan.drk-aachen.de:6100/api/",

@@ -114,7 +114,8 @@ function consolidateShiftBlocks_(blocks) {
   // (e.g. a day shift inside an on-call week) doesn't break the chain it sits in.
   var lastByKey = {};
   sorted.forEach(function (block) {
-    var key = block.shortName + "|" + block.transparent;
+    // Provisional duties never merge with published ones.
+    var key = block.shortName + "|" + block.transparent + "|" + !!block.tentative;
     var prev = lastByKey[key];
     if (prev && block.start.getTime() <= prev.end.getTime() + gapMillis) {
       if (block.end.getTime() > prev.end.getTime()) prev.end = block.end;

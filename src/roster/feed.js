@@ -70,14 +70,29 @@ function getRosterICal_(skipTokenRefresh) {
     var seenAbsences = {}; // fehlzeiten are repeated in every month, so dedupe by approvalId
     var allShiftBlocks = []; // collected across all months so consolidation can span month boundaries
 
-    // Optionally look up which colleagues share each vehicle (team partners).
-    var teamIndex = {};
-    if (addTeamPartner || addRelief) {
+    // The team view serves team partners and relief, and the planning of months the
+    // own roster does not show yet. Provisional duties need it complete: a missing
+    // planning group would otherwise look like deleted duties.
+    var teamIndex = {},
+      teamRosters = null,
+      request = null;
+    // Older installations predate the setting; it is then off.
+    var tentativeMonths =
+      typeof addTentativeRoster != "undefined" && addTentativeRoster
+        ? unpublishedRosterMonths_(jsonResponse, JSON.parse(payload))
+        : [];
+    if (addTeamPartner || addRelief || tentativeMonths.length) {
       try {
-        var request = teamRosterRequest_(JSON.parse(payload), addRelief);
-        teamIndex = getTeamDutyIndex_(request.monthParams, request.from, request.to);
+        request = teamRosterRequest_(JSON.parse(payload), addRelief);
+        teamRosters = loadTeamRosters_(
+          request.monthParams,
+          request.from,
+          request.to,
+          tentativeMonths.length > 0
+        );
+        if (addTeamPartner || addRelief) teamIndex = buildTeamDutyIndex_(teamRosters);
       } catch (e) {
-        if (e.syncPaused) throw e;
+        if (e.syncPaused || tentativeMonths.length) throw e;
         log_("Could not build team-duty index: " + (e.message || e));
       }
     }
@@ -151,6 +166,19 @@ function getRosterICal_(skipTokenRefresh) {
         });
       }
     });
+
+    if (tentativeMonths.length) {
+      var tentative = tentativeRosterDuties_(teamRosters, request, tentativeMonths, teamIndex);
+      allShiftBlocks = allShiftBlocks.concat(tentative.blocks);
+      icsContent += tentative.allDay.join("");
+      log_(
+        "Provisional duties from the team view: " +
+          (tentative.blocks.length + tentative.allDay.length) +
+          " (" +
+          tentativeMonths.join(", ") +
+          ")"
+      );
+    }
 
     //------------------------ Emit (consolidated) shift events ------------------------
     consolidateShiftBlocks_(allShiftBlocks).forEach((block) => {
