@@ -55,6 +55,11 @@ function decodePreferences_(text) {
 function readUserPreferences_(properties) {
   var saved = properties ? properties.preferences : userPrp.getProperty("preferences");
   var overrides = saved ? decodePreferences_(saved) : {};
+  // Templates saved with a placeholder that no longer exists stay valid without it.
+  ["rosterTitleTemplate", "colleagueTitleTemplate", "descriptionTemplate"].forEach(function (name) {
+    if (typeof overrides[name] == "string")
+      overrides[name] = withoutRetiredPlaceholders_(overrides[name]);
+  });
   validatePreferences_(overrides);
   // Error emails are on by default since version 27. Settings saved before then stored
   // "off" only because it was preset, so it counts once the person saves it again.

@@ -41,13 +41,13 @@ test('placeholders, optional parts and empty lines follow the documented rules',
 test('settings saved with the former crew switches keep exactly the text they showed',()=>{
   const event=context({addTeamPartner:true,addRelief:true}).own();
   assert.equal(event.summary,'IT | ITW (NotSan)');
-  assert.equal(event.description,'ITW (Tagdienst)\nTagdienst · 12h00\nEinweisung\nFortbildung ab 14 Uhr\nTeam: Alex Meyer\nAblösung: After Night');
+  assert.equal(event.description,'ITW (Tagdienst)\nTagdienst · 12h00\nEinweisung\nTeam: Alex Meyer\nAblösung: After Night');
 });
 
 test('crew lines are worked out only when a template uses them, for own and colleague duties',()=>{
   const plain=context();
   assert.equal(plain.c.teamCrewWanted_(),false);
-  assert.equal(plain.own().description,'ITW (Tagdienst)\nTagdienst · 12h00\nEinweisung\nFortbildung ab 14 Uhr');
+  assert.equal(plain.own().description,'ITW (Tagdienst)\nTagdienst · 12h00\nEinweisung','the day note is not part of the events');
   assert.equal(context({addRelief:true}).own().description.includes('Übernahme'),false);
   const chosen=context({addTeamPartner:true,addRelief:true,descriptionTemplate:'{name}'});
   assert.equal(chosen.own().description,'ITW (Tagdienst)','a saved template wins over the former switches');
@@ -107,4 +107,14 @@ test('whom the first day relieves is found: the team data starts the evening bef
   const rosterCalls=requests.filter(row=>row.url.includes('team-duty/roster/'));
   assert.ok(rosterCalls.length>0);
   assert.ok(rosterCalls.every(row=>row.payload.teamDuty.from==wide.from));
+});
+
+test('templates saved with the retired day note load without it and stay valid',()=>{
+  const {c,app}=setup();
+  const saved=['{name}','{bemerkung}','{tagesbemerkung}','[Tag: {tagesbemerkung}][ · {typ}]','Notiz {tagesbemerkung} Ende','[Team: {team}]'].join('\n');
+  app.users.get('alice@example.com').set('preferences',JSON.stringify({descriptionTemplate:saved,rosterTitleTemplate:'{code} {tagesbemerkung}'}));
+  const settings=c.readUserPreferences_();
+  assert.equal(settings.descriptionTemplate,['{name}','{bemerkung}','[ · {typ}]','Notiz  Ende','[Team: {team}]'].join('\n'));
+  assert.equal(settings.rosterTitleTemplate,'{code} ');
+  assert.throws(()=>c.validatePreferences_({descriptionTemplate:'{tagesbemerkung}'}),/unbekannte Platzhalter \{tagesbemerkung\}/);
 });

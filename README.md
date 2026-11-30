@@ -21,7 +21,7 @@ Sie gelten für Dienste aus dem eigenen Dienstplan, vorläufige Dienste und ausg
 nicht für Abwesenheiten, Einsatzwünsche oder Kalender-Abos.
 
 - `{name}` setzt einen Wert ein: `{code}`, `{arbeitsplatz}`, `{rolle}`, `{name}`, `{typ}`,
-  `{beginn}`, `{ende}`, `{dauer}`, `{person}`, `{bemerkung}`, `{tagesbemerkung}`, `{team}`,
+  `{beginn}`, `{ende}`, `{dauer}`, `{person}`, `{bemerkung}`, `{team}`,
   `{ablösung}`, `{übernahme}`, `{anschluss}` und `{hinweis}`.
 - Ein Teil in eckigen Klammern entfällt, wenn alle Platzhalter darin leer sind:
   `[Team: {team}]` verschwindet ohne Teampartner. Eckige Klammern ohne Platzhalter bleiben Text.

@@ -17,7 +17,6 @@ var templatePlaceholders = [
   ["dauer", "Dauer", "12h00"],
   ["person", "Ausgewählte Person", "Alex Meyer"],
   ["bemerkung", "Bemerkung zum Dienst", "Einweisung neuer Kollege"],
-  ["tagesbemerkung", "Bemerkung zum Tag", "Fortbildung ab 14 Uhr"],
   ["team", "Teampartner", "Bea Müller"],
   ["ablösung", "Wer dich ablöst", "Chris Weber"],
   ["übernahme", "Wen du ablöst", "Dana Schulz"],
@@ -38,7 +37,7 @@ var templateCrewLines = {
 
 /** The description with the given crew lines, where the former switches put them. */
 function descriptionTemplateWith_(crew) {
-  return ["{name}", "{typ}[ · {dauer}]", "{bemerkung}", "{tagesbemerkung}"]
+  return ["{name}", "{typ}[ · {dauer}]", "{bemerkung}"]
     .concat(
       crew.map(function (name) {
         return templateCrewLines[name];
@@ -55,6 +54,38 @@ var templateDefaults = {
 };
 
 var templateTokenPattern = /\{([^{}\s]*)\}/g;
+
+/** Placeholders that existed once. Saved templates lose them, see withoutRetiredPlaceholders_. */
+var retiredTemplatePlaceholders = ["tagesbemerkung"];
+
+/**
+ * A saved template without retired placeholders: a bracketed part or a line that held
+ * one goes with it, so the template stays valid and reads as before minus that value.
+ */
+function withoutRetiredPlaceholders_(template) {
+  var text = String(template);
+  retiredTemplatePlaceholders.forEach(function (name) {
+    var token = "{" + name + "}";
+    if (text.indexOf(token) == -1) return;
+    text = text
+      .split("\n")
+      .map(function (line) {
+        if (line.indexOf(token) == -1) return line;
+        var rest = line
+          .replace(/\[[^[\]]*\]/g, function (part) {
+            return part.indexOf(token) == -1 ? part : "";
+          })
+          .split(token)
+          .join("");
+        return rest.trim() ? rest : null;
+      })
+      .filter(function (line) {
+        return line !== null;
+      })
+      .join("\n");
+  });
+  return text;
+}
 
 /** The placeholder names a template uses that do not exist, each once. */
 function unknownTemplatePlaceholders_(template) {
