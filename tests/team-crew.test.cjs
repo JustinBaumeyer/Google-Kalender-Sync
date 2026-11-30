@@ -73,12 +73,12 @@ test('multi-duty days resolve the actual code and assignment rather than selecti
 test('handover timestamps handle DST/year rollover and do not skip gaps or depend on shift-name wording',()=>{
   for(const [date,next] of [['2026-03-29T00:00:00+01:00','2026-03-30T00:00:00+02:00'],['2026-10-25T00:00:00+02:00','2026-10-26T00:00:00+01:00'],['2026-12-31T00:00:00+01:00','2027-01-01T00:00:00+01:00']]) {
     const entries=clone(definitions);entries[0].shiftTypeName='Alpha';entries[0].longName='Carrier';entries[1].shiftTypeName='Beta';entries[1].longName='Carrier';
-    const {c}=setup();c.loadUserPreferences_();c.addRelief=true;
+    const {c}=setup();c.loadUserPreferences_();c.descriptionTemplate=c.descriptionTemplateWith_(['ablösung']);
     const index=c.buildTeamDutyIndex_([team([{id:456,name:'Meyer, Alex',days:[day(date,'IN')]},{id:789,name:'Crew, Following',days:[day(next,'IT')]}],entries).data]);
     const span=c.legendDutySpan_(entries[1],date.slice(0,10));
     assert.deepEqual(Array.from(c.teamCrew_(index,'456',c.teamDayKey_(date),'IN',entries[1],span)['ablösung']),['Following Crew']);
   }
-  const {c}=setup();c.loadUserPreferences_();c.addRelief=true;
+  const {c}=setup();c.loadUserPreferences_();c.descriptionTemplate=c.descriptionTemplateWith_(['ablösung']);
   const index=c.buildTeamDutyIndex_([team([{id:456,name:'Meyer, Alex',days:[day('2026-11-12T00:00:00+01:00','IN')]},{id:789,name:'Crew, Later',days:[day('2026-11-14T00:00:00+01:00','IT')]}]).data]);
   assert.deepEqual(Array.from(c.teamCrew_(index,'456',c.teamDayKey_('2026-11-12'),'IN',definitions[1],c.legendDutySpan_(definitions[1],'2026-11-12'))['ablösung']),[]);
 });
@@ -115,7 +115,7 @@ test('qualifiers such as Prakti or unfamiliar roles are retained verbatim withou
 });
 
 test('untimed definitions match only the same supplied type and never invent a handover',()=>{
-  const {c}=setup();c.loadUserPreferences_();c.addTeamPartner=true;c.addRelief=true;
+  const {c}=setup();c.loadUserPreferences_();c.descriptionTemplate=c.descriptionTemplateWith_(['team','ablösung']);
   const date='2026-11-12T00:00:00+01:00',next='2026-11-13T00:00:00+01:00';
   const entries=[{shortName:'A',longName:'Carrier',shiftTypeName:'Unfamiliar A'},{shortName:'B',longName:'Carrier',shiftTypeName:'Unfamiliar B'}];
   const index=c.buildTeamDutyIndex_([team([

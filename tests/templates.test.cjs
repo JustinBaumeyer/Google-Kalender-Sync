@@ -38,15 +38,21 @@ test('placeholders, optional parts and empty lines follow the documented rules',
   assert.deepEqual(Array.from(c.unknownTemplatePlaceholders_('{code} {fahrzeug} {fahrzeug} {}')),['fahrzeug','']);
 });
 
-test('the default templates keep the event text exactly as before',()=>{
+test('settings saved with the former crew switches keep exactly the text they showed',()=>{
   const event=context({addTeamPartner:true,addRelief:true}).own();
   assert.equal(event.summary,'IT | ITW (NotSan)');
   assert.equal(event.description,'ITW (Tagdienst)\nTagdienst · 12h00\nEinweisung\nFortbildung ab 14 Uhr\nTeam: Alex Meyer\nAblösung: After Night');
 });
 
-test('whom the duty relieves is shown only when switched on, for own and colleague duties',()=>{
+test('crew lines are worked out only when a template uses them, for own and colleague duties',()=>{
+  const plain=context();
+  assert.equal(plain.c.teamCrewWanted_(),false);
+  assert.equal(plain.own().description,'ITW (Tagdienst)\nTagdienst · 12h00\nEinweisung\nFortbildung ab 14 Uhr');
   assert.equal(context({addRelief:true}).own().description.includes('Übernahme'),false);
-  const {c,own}=context({addRelieved:true});
+  const chosen=context({addTeamPartner:true,addRelief:true,descriptionTemplate:'{name}'});
+  assert.equal(chosen.own().description,'ITW (Tagdienst)','a saved template wins over the former switches');
+  assert.equal(chosen.c.teamCrewWanted_(),false);
+  const {c,own}=context({descriptionTemplate:'{name}\n{typ}[ · {dauer}]\n[Übernahme von: {übernahme}]\n{hinweis}'});
   assert.match(own().description,/Übernahme von: Before Night/);
   assert.doesNotMatch(own().description,/Ablösung/);
   const colleague=events(c,c.getColleagueRosterICal_('456',true))[0];
@@ -54,7 +60,7 @@ test('whom the duty relieves is shown only when switched on, for own and colleag
 });
 
 test('own templates shape titles and descriptions; provisional duties keep their prefix',()=>{
-  const settings={addTeamPartner:true,addRelieved:true,rosterTitleTemplate:'{beginn}–{ende} {code}',colleagueTitleTemplate:'{person}: {name}',
+  const settings={rosterTitleTemplate:'{beginn}–{ende} {code}',colleagueTitleTemplate:'{person}: {name}',
     descriptionTemplate:'Crew: {team}\n[Ich löse ab: {übernahme}]\n{rolle}\n{hinweis}'};
   const {c,own}=context(settings);
   const event=own();

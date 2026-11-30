@@ -91,10 +91,10 @@ test('own and colleague duties share clock-based crew and relief matching',()=>{
 });
 
 test('crew switches are respected for early duties and absent following crews are not guessed',()=>{
-  const {c}=fixture();c.loadUserPreferences_();c.addTeamPartner=false;
+  const {c}=fixture();c.loadUserPreferences_();c.descriptionTemplate=c.descriptionTemplateWith_(['ablösung']);
   let result=parsed(c,c.getColleagueRosterICal_('456',true));
   assert.ok(result.every(event=>!event.description.includes('Team:')&&event.description.includes('Ablösung:')));
-  c.addRelief=false;result=parsed(c,c.getColleagueRosterICal_('456',true));
+  c.descriptionTemplate=c.descriptionTemplateWith_([]);result=parsed(c,c.getColleagueRosterICal_('456',true));
   assert.ok(result.every(event=>!event.description.includes('Team:')&&!event.description.includes('Ablösung:')));
   const onlyEarly=roster([{id:456,name:'Meyer, Alex',days:[day(first,'F'),day(second,'F')]}]);
   onlyEarly.data.legendDuties.entries=definitions;

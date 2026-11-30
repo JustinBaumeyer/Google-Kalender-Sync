@@ -62,21 +62,6 @@ function renderFields() {
     ["addAbsences", "Abwesenheiten anzeigen"],
     ["oncallAsFree", "Rufbereitschaft als verfügbar markieren"],
     [
-      "addTeamPartner",
-      "Teampartner anzeigen",
-      "Für eigene und ausgewählte Dienstpläne. Verwendet die Teamübersicht."
-    ],
-    [
-      "addRelief",
-      "Ablösung anzeigen",
-      "Zeigt sichtbare Dienste derselben Zuordnung, die laut Planzeiten zum Dienstende beginnen. Ohne eindeutige Uhrzeiten wird keine Ablösung abgeleitet."
-    ],
-    [
-      "addRelieved",
-      "Übernahme anzeigen",
-      "Zeigt sichtbare Dienste derselben Zuordnung, die laut Planzeiten zu deinem Dienstbeginn enden: wen du ablöst."
-    ],
-    [
       "addTentativeRoster",
       "Vorläufige Dienste übernehmen",
       "Für Monate, deren Dienstplan noch nicht veröffentlicht ist: Deine Dienste aus der Teamübersicht erscheinen mit „Vorläufig:“ im Titel und mit Planzeiten aus der Legende. Nach der Veröffentlichung ersetzt der echte Dienstplan sie."
@@ -238,6 +223,23 @@ function renderTemplateEditor() {
       control.dispatchEvent(new Event("input", { bubbles: true }));
     };
     $("templateChips").append(chip);
+  });
+  const lines = $("templateCrewLines");
+  [
+    ["team", "Teampartner"],
+    ["ablösung", "Ablösung"],
+    ["übernahme", "Übernahme"]
+  ].forEach(([name, title]) => {
+    const button = element("button", "+ " + title, "secondary");
+    button.type = "button";
+    button.onclick = () => {
+      const control = controls.descriptionTemplate,
+        line = templateCrewLines[name];
+      if (!control.value.includes("{" + name + "}"))
+        control.value = control.value.replace(/\n*$/, "") + "\n" + line;
+      control.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    lines.append(button);
   });
   $("resetTemplates").onclick = () => {
     fields.forEach(([name]) => {

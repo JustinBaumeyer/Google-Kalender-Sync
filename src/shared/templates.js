@@ -25,20 +25,33 @@ var templatePlaceholders = [
   ["hinweis", "Hinweise der App, etwa zu vorläufigen Diensten", ""]
 ];
 
+/**
+ * Crew lines are not in the default description: team partners, relief and whom one
+ * relieves are only worked out when a template uses them, because that needs the team
+ * view. These are the lines the editor and the migration of the former switches add.
+ */
+var templateCrewLines = {
+  team: "[Team: {team}]",
+  ablösung: "[Ablösung: {ablösung}]",
+  übernahme: "[Übernahme von: {übernahme}]"
+};
+
+/** The description with the given crew lines, where the former switches put them. */
+function descriptionTemplateWith_(crew) {
+  return ["{name}", "{typ}[ · {dauer}]", "{bemerkung}", "{tagesbemerkung}"]
+    .concat(
+      crew.map(function (name) {
+        return templateCrewLines[name];
+      })
+    )
+    .concat(["[Anschluss: {anschluss}]", "{hinweis}"])
+    .join("\n");
+}
+
 var templateDefaults = {
   rosterTitleTemplate: "{code}[ | {arbeitsplatz}][ ({rolle})]",
   colleagueTitleTemplate: "{person} · {code}",
-  descriptionTemplate: [
-    "{name}",
-    "{typ}[ · {dauer}]",
-    "{bemerkung}",
-    "{tagesbemerkung}",
-    "[Team: {team}]",
-    "[Ablösung: {ablösung}]",
-    "[Übernahme von: {übernahme}]",
-    "[Anschluss: {anschluss}]",
-    "{hinweis}"
-  ].join("\n")
+  descriptionTemplate: descriptionTemplateWith_([])
 };
 
 var templateTokenPattern = /\{([^{}\s]*)\}/g;

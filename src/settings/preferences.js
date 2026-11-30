@@ -24,7 +24,6 @@ var preferenceDefaults = {
   addTeamPartner: false,
   rosterPlanningGroups: [],
   addRelief: false,
-  addRelieved: false,
   addTentativeRoster: false,
   rosterTitleTemplate: templateDefaults.rosterTitleTemplate,
   colleagueTitleTemplate: templateDefaults.colleagueTitleTemplate,
@@ -62,6 +61,12 @@ function readUserPreferences_(properties) {
   var choice = properties ? properties.errorEmailChoice : userPrp.getProperty("errorEmailChoice");
   if (overrides.errorNotificationEmail === false && !choice)
     delete overrides.errorNotificationEmail;
+  // Until version 33, switches chose team partners and relief. Their lines now come
+  // from the description template, so settings from before keep what they showed.
+  if (overrides.descriptionTemplate === undefined)
+    overrides.descriptionTemplate = descriptionTemplateWith_(
+      [overrides.addTeamPartner && "team", overrides.addRelief && "ablösung"].filter(Boolean)
+    );
   return Object.assign(decodePreferences_(encodePreferences_(preferenceDefaults)), overrides);
 }
 

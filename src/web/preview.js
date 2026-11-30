@@ -67,9 +67,7 @@ function previewEvents_(components, calendarName, calendarTimeZone) {
 
 function previewSynchronization(input) {
   return withDraftPreferences_(input, function (settings, fetchRoster) {
-    addTeamPartner = false;
-    addRelief = false;
-    addRelieved = false;
+    teamCrewSuspended = true;
     addTentativeRoster = false;
     var events = [],
       errors = [],

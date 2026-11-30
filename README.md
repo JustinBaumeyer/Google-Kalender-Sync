@@ -9,7 +9,9 @@ unvollständige Zeitangaben werden als ganztägig angezeigt. Individuelle Änder
 am einzelnen Dienst sind aus der Legende nicht ersichtlich. Die Optionen für
 Teampartner, Ablösung und Übernahme gelten auch für ausgewählte Personen. **Ablösung** nennt,
 wer auf derselben Zuordnung beginnt, wenn der Dienst endet; **Übernahme** nennt umgekehrt, wessen
-Dienst endet, wenn er beginnt, also wen man ablöst.
+Dienst endet, wenn er beginnt, also wen man ablöst. Es gibt dafür keine eigenen Schalter: Die App
+ermittelt sie aus der Teamübersicht, sobald eine Vorlage `{team}`, `{ablösung}` oder
+`{übernahme}` verwendet, und fragt die Teamübersicht sonst gar nicht erst ab.
 
 ### Titel und Beschreibung anpassen
 
@@ -28,7 +30,10 @@ nicht für Abwesenheiten, Einsatzwünsche oder Kalender-Abos.
   Beispielwerten, **Standard wiederherstellen** setzt die ursprünglichen Vorlagen wieder ein.
 - Vorläufige Dienste beginnen immer mit „Vorläufig:“. Ergibt ein Titel nichts, steht das Dienstkürzel da.
 
-Die Standardvorlagen ergeben genau die bisherigen Titel und Beschreibungen. Geänderte Vorlagen
+Die Standardbeschreibung enthält keine Teamzeilen; **+ Teampartner**, **+ Ablösung** und
+**+ Übernahme** fügen sie mit einem Klick hinzu. Wer bis Version 32 die Schalter „Teampartner
+anzeigen“ oder „Ablösung anzeigen“ eingeschaltet hatte, bekommt die passenden Zeilen automatisch
+in die Vorlage; Titel und Beschreibungen bleiben damit genau wie bisher. Geänderte Vorlagen
 wirken beim nächsten Lauf auf alle künftigen Termine.
 
 **Vorläufige Dienste übernehmen** ergänzt den eigenen Dienstplan um Monate, die noch nicht
@@ -250,7 +255,9 @@ Kalendertermine sowie den Zeitraum des normalen Syncs unverändert. Der frühere
 Schalter `addYearSummary` wird nicht mehr ausgewertet; vorhandene Einstellungen
 müssen dafür nicht bearbeitet werden. Die Detailtabelle zeigt 20 Dienste pro Seite
 und lässt sich nach anderen Wachen, unklaren Zuordnungen oder eigenen Ergänzungen
-filtern. Jahressummen, CSV und Druckansicht enthalten weiterhin alle Dienste.
+filtern. Jahressummen und CSV enthalten weiterhin alle Dienste. Die Druckansicht zeigt nur die
+Zusammenfassung mit Monatswerten und Wachen, ohne die Liste der einzelnen Dienste. Bei der
+ersten Tätigkeitsstätte steht, wie viele Dienstblöcke auf welche andere Rettungswache entfallen.
 Fahrzeuge werden anhand ihrer Kennung einer Rettungswache zugeordnet, zum Beispiel
 Würselen 2 RTW 1 und Würselen 2 RTW 2 zu Würselen 2. Namen wie ITW und abweichende
 Schreibweisen lassen sich in der Zuordnungstabelle ergänzen. Die erste

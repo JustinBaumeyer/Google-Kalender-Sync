@@ -92,9 +92,7 @@ function testRosterConnection(input) {
     if (!hasRosterCredentials_(rosterUserId, rosterUserToken))
       throw new Error("Bitte Mitarbeiter-ID und Dienstplan-Token eingeben.");
     addRosterSinceStart = false;
-    addTeamPartner = false;
-    addRelief = false;
-    addRelieved = false;
+    teamCrewSuspended = true;
     addTentativeRoster = false;
     var content = fetchRoster();
     if (!content) throw new Error("Der Dienstplan konnte nicht geladen werden.");

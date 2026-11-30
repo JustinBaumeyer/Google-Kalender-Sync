@@ -178,7 +178,7 @@ function teamCrew_(index, employeeId, day, code, entry, span) {
       return a.localeCompare(b, "de");
     });
   }
-  if (addTeamPartner)
+  if (teamCrewWanted_("team"))
     crew.team = names(
       duties.filter(function (duty) {
         return current.span && duty.span
@@ -186,13 +186,13 @@ function teamCrew_(index, employeeId, day, code, entry, span) {
           : !current.span && !duty.span && duty.day == current.day && duty.type == current.type;
       })
     );
-  if (addRelief && current.span)
+  if (teamCrewWanted_("ablösung") && current.span)
     crew.ablösung = names(
       duties.filter(function (duty) {
         return duty.span && duty.span.start.getTime() == current.span.end.getTime();
       })
     );
-  if (preference_("addRelieved") && current.span)
+  if (teamCrewWanted_("übernahme") && current.span)
     crew.übernahme = names(
       duties.filter(function (duty) {
         return duty.span && duty.span.end.getTime() == current.span.start.getTime();
@@ -201,7 +201,21 @@ function teamCrew_(index, employeeId, day, code, entry, span) {
   return crew;
 }
 
-/** Whether any crew information is wanted, which needs the team view. */
-function teamCrewWanted_() {
-  return !!(addTeamPartner || addRelief || preference_("addRelieved"));
+/** Previews and connection tests skip the team view, whatever the templates use. */
+var teamCrewSuspended = false;
+
+/**
+ * Whether a template uses a crew placeholder ("team", "ablösung", "übernahme"), or
+ * any of them without a name. Only then does the sync work them out.
+ */
+function teamCrewWanted_(name) {
+  if (teamCrewSuspended) return false;
+  var used = function (placeholder) {
+    return ["rosterTitleTemplate", "colleagueTitleTemplate", "descriptionTemplate"].some(
+      function (setting) {
+        return String(preference_(setting)).indexOf("{" + placeholder + "}") != -1;
+      }
+    );
+  };
+  return name ? used(name) : ["team", "ablösung", "übernahme"].some(used);
 }

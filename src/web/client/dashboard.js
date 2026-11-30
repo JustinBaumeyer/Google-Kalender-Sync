@@ -11,6 +11,7 @@ function render(state) {
     "advancedSettings",
     "templateSettings",
     "templateChips",
+    "templateCrewLines",
     "templatePreview",
     "shiftCodes"
   ].forEach((id) => $(id).replaceChildren());

@@ -1169,7 +1169,8 @@ th {
   }
   #annualPanel .annual-controls,
   #annualPanel .annual-actions,
-  #annualPanel button {
+  #annualPanel button,
+  #annualDutyDetails {
     display: none !important;
   }
   .table-scroll {

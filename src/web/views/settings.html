@@ -79,7 +79,14 @@
         <code>[Team: {team}]</code> entfällt, wenn seine Platzhalter leer sind, ebenso eine Zeile,
         die dadurch leer bleibt. Vorläufige Dienste beginnen immer mit „Vorläufig:“.</p
       >
+      <p class="muted"
+        >Teampartner (<code>{team}</code>), Ablösung (<code>{ablösung}</code>: wer beginnt, wenn
+        dein Dienst endet) und Übernahme (<code>{übernahme}</code>: wessen Dienst endet, wenn deiner
+        beginnt) ermittelt die App aus der Teamübersicht, aber nur, wenn eine Vorlage sie verwendet.
+        Ohne eindeutige Planzeiten wird keine Ablösung abgeleitet.</p
+      >
       <div class="grid" id="templateSettings"></div>
+      <div class="actions" id="templateCrewLines"></div>
       <p class="muted spaced">Platzhalter an der Cursorposition einfügen:</p>
       <div class="template-chips" id="templateChips"></div>
       <div class="template-preview" id="templatePreview" aria-live="polite"></div>
