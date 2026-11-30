@@ -81,7 +81,11 @@ function getRosterICal_(skipTokenRefresh) {
       : [];
     if (teamCrewWanted_() || tentativeMonths.length) {
       try {
-        request = teamRosterRequest_(JSON.parse(payload), teamCrewWanted_("ablösung"));
+        request = teamRosterRequest_(
+          JSON.parse(payload),
+          teamCrewWanted_("ablösung"),
+          teamCrewWanted_("übernahme")
+        );
         teamRosters = loadTeamRosters_(
           request.monthParams,
           request.from,

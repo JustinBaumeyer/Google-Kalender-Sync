@@ -128,13 +128,29 @@ function getTeamDutyIndex_(monthParams, from, to) {
   return buildTeamDutyIndex_(loadTeamRosters_(monthParams, from, to, false));
 }
 
-/** Include the following morning for last-day night relief without importing it. */
-function teamRosterRequest_(months, includeRelief) {
+/**
+ * The team data for the given roster months. Relief needs the following morning of the
+ * last day, and whom one relieves the night before the first day; both are loaded
+ * without being imported, since firstDay and lastDay keep the months' own bounds.
+ */
+function teamRosterRequest_(months, includeRelief, includeRelieved) {
   var lastEnd = new Date(months[months.length - 1].end);
   var lastDay = Utilities.formatDate(lastEnd, rosterTimeZone, "yyyy-MM-dd");
   var monthParams = months.map(function (month) {
     return month.begin;
   });
+  var from = months[0].begin;
+  if (includeRelieved) {
+    // The previous calendar day at roster midnight, also across a DST change.
+    var previous = new Date(Date.parse(from) - 12 * 3600000);
+    from = Utilities.parseDate(
+      Utilities.formatDate(previous, rosterTimeZone, "yyyy-MM-dd"),
+      rosterTimeZone,
+      "yyyy-MM-dd"
+    ).toISOString();
+    // Planning groups are found per month, so ask about the previous month as well.
+    monthParams.unshift(from);
+  }
   var to = Utilities.parseDate(lastDay, rosterTimeZone, "yyyy-MM-dd").toISOString();
   if (includeRelief) {
     to = new Date(lastEnd.getTime() + 1).toISOString();
@@ -142,7 +158,7 @@ function teamRosterRequest_(months, includeRelief) {
   }
   return {
     monthParams: monthParams,
-    from: months[0].begin,
+    from: from,
     to: to,
     firstDay: Utilities.formatDate(new Date(months[0].begin), rosterTimeZone, "yyyy-MM-dd"),
     lastDay: lastDay

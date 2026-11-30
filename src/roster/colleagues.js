@@ -37,7 +37,8 @@ function getColleagueRosterICal_(employeeId, skipTokenRefresh) {
   }
   var request = teamRosterRequest_(
     JSON.parse(generateRosterPayload_(undefined, true)),
-    teamCrewWanted_("ablösung")
+    teamCrewWanted_("ablösung"),
+    teamCrewWanted_("übernahme")
   );
   var rosters = currentTeamRosters_(request);
   var teamIndex = teamCrewWanted_() ? buildTeamDutyIndex_(rosters) : {};

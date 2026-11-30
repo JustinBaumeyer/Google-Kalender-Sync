@@ -93,3 +93,18 @@ test('saving refuses unknown placeholders and oversized templates',()=>{
   assert.throws(()=>c.validatePreferences_({rosterTitleTemplate:'x'.repeat(301)}),/höchstens 300 Zeichen/);
   c.validatePreferences_({rosterTitleTemplate:'{code}',colleagueTitleTemplate:'{person}',descriptionTemplate:''});
 });
+
+test('whom the first day relieves is found: the team data starts the evening before, imports do not',()=>{
+  const {c,requests}=context({descriptionTemplate:'[Übernahme von: {übernahme}]'});
+  const months=JSON.parse(c.generateRosterPayload_(undefined,true));
+  const plain=c.teamRosterRequest_(months,false,false),wide=c.teamRosterRequest_(months,false,true);
+  assert.equal(plain.from,'2026-09-30T22:00:00.000Z');
+  assert.equal(wide.from,'2026-09-29T22:00:00.000Z','midnight of 30 September in Berlin');
+  assert.equal(wide.monthParams[0],wide.from,'planning groups of September are asked for too');
+  assert.equal(wide.firstDay,'2026-10-01');
+  requests.length=0;
+  c.getColleagueRosterICal_('456',true);
+  const rosterCalls=requests.filter(row=>row.url.includes('team-duty/roster/'));
+  assert.ok(rosterCalls.length>0);
+  assert.ok(rosterCalls.every(row=>row.payload.teamDuty.from==wide.from));
+});
