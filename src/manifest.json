@@ -5,6 +5,7 @@
       "vendor/ical.js",
       "vendor/tzid.js",
       "src/runtime/execution.js",
+      "src/shared/templates.js",
       "src/runtime/failures.js",
       "src/runtime/alerts.js",
       "src/sync/schedule.js",
@@ -50,6 +51,7 @@
     "styles": ["src/web/styles.css"],
     "scripts": [
       "src/web/client/core.js",
+      "src/shared/templates.js",
       "src/web/client/status.js",
       "src/web/client/colleagues.js",
       "src/web/client/source-editor.js",

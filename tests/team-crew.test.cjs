@@ -54,7 +54,7 @@ test('crew and relief switches control own and colleague events through the same
     const result=events(c,c.getColleagueRosterICal_('456',true))[0];assert.equal(result.description.includes('Team: Own User'),partners);assert.equal(result.description.includes('Ablösung: Next Partner'),relief);
     const request=c.teamRosterRequest_(JSON.parse(c.generateRosterPayload_(undefined,true)),relief),index=c.getTeamDutyIndex_(request.monthParams,request.from,request.to);
     const own=c.parseShiftToCal_(ownShift(c,date,'IT',definitions[0]),{IT:definitions[0]},index).blocks[0];
-    assert.equal(own.extraLines.includes('Team: Alex Meyer'),partners);assert.equal(own.extraLines.includes('Ablösung: Next Partner'),relief);assert.equal(requests.length,relief?7:6);
+    assert.equal(own.fields.team.includes('Alex Meyer'),partners);assert.equal(own.fields['ablösung'].includes('Next Partner'),relief);assert.equal(requests.length,relief?7:6);
   }
 });
 
@@ -67,7 +67,7 @@ test('multi-duty days resolve the actual code and assignment rather than selecti
   assert.match(result.find(event=>event.summary.endsWith('IT')).description,/Team: ITW Partner, Own User/);
   assert.match(result.find(event=>event.summary.endsWith('RX')).description,/Team: Own User, X Partner/);assert.ok(result.every(event=>!event.description.includes('Y Partner')));
   const request=c.teamRosterRequest_(JSON.parse(c.generateRosterPayload_(undefined,true)),false),index=c.getTeamDutyIndex_(request.monthParams,request.from,request.to);
-  const own=c.parseShiftToCal_(ownShift(c,date,'RX',definitions[2],'Other private label'),{},index).blocks[0];assert.ok(own.extraLines.includes('Team: Alex Meyer, X Partner'));
+  const own=c.parseShiftToCal_(ownShift(c,date,'RX',definitions[2],'Other private label'),{},index).blocks[0];assert.deepEqual(Array.from(own.fields.team),['Alex Meyer','X Partner']);
 });
 
 test('handover timestamps handle DST/year rollover and do not skip gaps or depend on shift-name wording',()=>{
@@ -76,11 +76,11 @@ test('handover timestamps handle DST/year rollover and do not skip gaps or depen
     const {c}=setup();c.loadUserPreferences_();c.addRelief=true;
     const index=c.buildTeamDutyIndex_([team([{id:456,name:'Meyer, Alex',days:[day(date,'IN')]},{id:789,name:'Crew, Following',days:[day(next,'IT')]}],entries).data]);
     const span=c.legendDutySpan_(entries[1],date.slice(0,10));
-    assert.deepEqual(Array.from(c.teamDescriptionLines_(index,'456',c.teamDayKey_(date),'IN',entries[1],span)),['Ablösung: Following Crew']);
+    assert.deepEqual(Array.from(c.teamCrew_(index,'456',c.teamDayKey_(date),'IN',entries[1],span)['ablösung']),['Following Crew']);
   }
   const {c}=setup();c.loadUserPreferences_();c.addRelief=true;
   const index=c.buildTeamDutyIndex_([team([{id:456,name:'Meyer, Alex',days:[day('2026-11-12T00:00:00+01:00','IN')]},{id:789,name:'Crew, Later',days:[day('2026-11-14T00:00:00+01:00','IT')]}]).data]);
-  assert.deepEqual(Array.from(c.teamDescriptionLines_(index,'456',c.teamDayKey_('2026-11-12'),'IN',definitions[1],c.legendDutySpan_(definitions[1],'2026-11-12'))),[]);
+  assert.deepEqual(Array.from(c.teamCrew_(index,'456',c.teamDayKey_('2026-11-12'),'IN',definitions[1],c.legendDutySpan_(definitions[1],'2026-11-12'))['ablösung']),[]);
 });
 
 test('own and several colleague calendars reuse one team fetch and stable IDs in a full sync',()=>{
@@ -123,5 +123,5 @@ test('untimed definitions match only the same supplied type and never invent a h
     {id:123,name:'User, Own',days:[day(date,'A')]},
     {id:789,name:'Crew, Other',days:[day(date,'B'),day(next,'A')]}
   ],entries).data]);
-  assert.deepEqual(Array.from(c.teamDescriptionLines_(index,'456',c.teamDayKey_(date),'A',entries[0],null)),['Team: Own User']);
+  assert.deepEqual(Array.from(c.teamCrew_(index,'456',c.teamDayKey_(date),'A',entries[0],null).team),['Own User']);
 });

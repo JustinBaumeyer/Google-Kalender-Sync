@@ -7,7 +7,29 @@ eine Person aus der eigenen ROSTER-Teamübersicht auswählen. Deren erkennbare D
 werden mit den Planzeiten aus der Dienstlegende übernommen. Flexible oder
 unvollständige Zeitangaben werden als ganztägig angezeigt. Individuelle Änderungen
 am einzelnen Dienst sind aus der Legende nicht ersichtlich. Die Optionen für
-Teampartner und Ablösung gelten auch für ausgewählte Personen.
+Teampartner, Ablösung und Übernahme gelten auch für ausgewählte Personen. **Ablösung** nennt,
+wer auf derselben Zuordnung beginnt, wenn der Dienst endet; **Übernahme** nennt umgekehrt, wessen
+Dienst endet, wenn er beginnt, also wen man ablöst.
+
+### Titel und Beschreibung anpassen
+
+Unter Einstellungen → **Titel und Beschreibung anpassen** lassen sich der Titel eigener Dienste,
+der Titel ausgewählter Personen und die Beschreibung aller Dienst-Termine als Vorlage festlegen.
+Sie gelten für Dienste aus dem eigenen Dienstplan, vorläufige Dienste und ausgewählte Personen,
+nicht für Abwesenheiten, Einsatzwünsche oder Kalender-Abos.
+
+- `{name}` setzt einen Wert ein: `{code}`, `{arbeitsplatz}`, `{rolle}`, `{name}`, `{typ}`,
+  `{beginn}`, `{ende}`, `{dauer}`, `{person}`, `{bemerkung}`, `{tagesbemerkung}`, `{team}`,
+  `{ablösung}`, `{übernahme}`, `{anschluss}` und `{hinweis}`.
+- Ein Teil in eckigen Klammern entfällt, wenn alle Platzhalter darin leer sind:
+  `[Team: {team}]` verschwindet ohne Teampartner. Eckige Klammern ohne Platzhalter bleiben Text.
+- Eine Zeile, die durch ihre Platzhalter leer bleibt, entfällt. Selbst geschriebene Leerzeilen bleiben.
+- Unbekannte Platzhalter werden beim Speichern abgelehnt. Die Vorschau zeigt das Ergebnis mit
+  Beispielwerten, **Standard wiederherstellen** setzt die ursprünglichen Vorlagen wieder ein.
+- Vorläufige Dienste beginnen immer mit „Vorläufig:“. Ergibt ein Titel nichts, steht das Dienstkürzel da.
+
+Die Standardvorlagen ergeben genau die bisherigen Titel und Beschreibungen. Geänderte Vorlagen
+wirken beim nächsten Lauf auf alle künftigen Termine.
 
 **Vorläufige Dienste übernehmen** ergänzt den eigenen Dienstplan um Monate, die noch nicht
 veröffentlicht sind, die Teamübersicht aber schon zeigt. Als unveröffentlicht gilt ein Monat

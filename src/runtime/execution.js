@@ -79,6 +79,11 @@ function sha256Hex_(text) {
 }
 
 /** Functions used before the preferences are loaded fall back to the default zone. */
+/** A setting that older installations may not have yet falls back to its default. */
+function preference_(name) {
+  return typeof globalThis[name] == "undefined" ? preferenceDefaults[name] : globalThis[name];
+}
+
 function rosterZone_() {
   return typeof rosterTimeZone == "undefined" ? "Europe/Berlin" : rosterTimeZone;
 }

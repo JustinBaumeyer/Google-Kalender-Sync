@@ -94,6 +94,7 @@ function testRosterConnection(input) {
     addRosterSinceStart = false;
     addTeamPartner = false;
     addRelief = false;
+    addRelieved = false;
     addTentativeRoster = false;
     var content = fetchRoster();
     if (!content) throw new Error("Der Dienstplan konnte nicht geladen werden.");

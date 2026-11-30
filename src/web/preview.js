@@ -69,6 +69,7 @@ function previewSynchronization(input) {
   return withDraftPreferences_(input, function (settings, fetchRoster) {
     addTeamPartner = false;
     addRelief = false;
+    addRelieved = false;
     addTentativeRoster = false;
     var events = [],
       errors = [],

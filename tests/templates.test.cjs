@@ -1,0 +1,89 @@
+const assert=require('node:assert/strict');
+const {test}=require('node:test');
+const {setup,day,roster}=require('./helpers/team-roster.cjs');
+const {clock}=require('./helpers/legend-times.cjs');
+const events=(c,feed)=>Array.from(new c.ICAL.Component(c.ICAL.parse(feed)).getAllSubcomponents('vevent'),component=>new c.ICAL.Event(component));
+const legend=[
+  {shortName:'IT',longName:'ITW (Tagdienst)',shiftTypeName:'Tagdienst',from:clock(8),to:clock(20),followingDaysTo:0},
+  {shortName:'IN',longName:'ITW - Nachtdienst',shiftTypeName:'Nachtdienst',from:clock(20),to:clock(8),followingDaysTo:1}
+];
+function team(people){const body=roster(people);body.data.legendDuties.entries=legend;return body;}
+// Night crew hands over to the own day shift, which hands over to the next night crew.
+const groups={29:team([
+  {id:123,name:'User, Own',days:[day('2026-11-20T00:00:00+01:00','IT')]},
+  {id:456,name:'Meyer, Alex',days:[day('2026-11-20T00:00:00+01:00','IT')]},
+  {id:789,name:'Night, Before',days:[day('2026-11-19T00:00:00+01:00','IN')]},
+  {id:790,name:'Night, After',days:[day('2026-11-20T00:00:00+01:00','IN')]}
+]),335:roster([])};
+const ownShift={data:{key:{day:'2026-11-20T00:00:00+01:00'},rosterDetails:{tagesbemerkung:'Fortbildung ab 14 Uhr',entries:[
+  {shortName:'IT',nameWorkplace:'ITW',nameRole:'NotSan',nameShiftType:'Tagdienst',bemerkungDienstelement:'Einweisung',from:'2026-11-20T07:00:00.000Z',to:'2026-11-20T19:00:00.000Z'}
+]}}};
+function context(settings={}){
+  const env=setup({settings:{addRosterToCal:true,...settings},groups});
+  env.c.loadUserPreferences_();
+  const request=env.c.teamRosterRequest_(JSON.parse(env.c.generateRosterPayload_(undefined,true)),true);
+  env.index=env.c.getTeamDutyIndex_(request.monthParams,request.from,request.to);
+  env.own=()=>events(env.c,'BEGIN:VCALENDAR\n'+env.c.parseShiftToCal_(ownShift,{IT:legend[0]},env.index).blocks.map(env.c.shiftBlockToICal_).join('')+'END:VCALENDAR')[0];
+  return env;
+}
+
+test('placeholders, optional parts and empty lines follow the documented rules',()=>{
+  const {c}=setup();
+  const render=(template,values)=>c.renderTemplate_(template,values);
+  assert.equal(render('[Team: {team}]\n{typ}[ · {dauer}]',{typ:'Tagdienst'}),'Tagdienst');
+  assert.equal(render('[Team: {team}]\nX',{team:'Bea'}),'Team: Bea\nX');
+  assert.equal(render('Kopf\n\n{bemerkung}\n[ohne Platzhalter]',{}),'Kopf\n\n[ohne Platzhalter]');
+  assert.equal(render('{bemerkung}',{bemerkung:'eins\nzwei'}),'eins\nzwei');
+  assert.equal(c.renderTitleTemplate_('{code}\n{name}',{code:'IT',name:'a\nb'}),'IT a b');
+  assert.deepEqual(Array.from(c.unknownTemplatePlaceholders_('{code} {fahrzeug} {fahrzeug} {}')),['fahrzeug','']);
+});
+
+test('the default templates keep the event text exactly as before',()=>{
+  const event=context({addTeamPartner:true,addRelief:true}).own();
+  assert.equal(event.summary,'IT | ITW (NotSan)');
+  assert.equal(event.description,'ITW (Tagdienst)\nTagdienst · 12h00\nEinweisung\nFortbildung ab 14 Uhr\nTeam: Alex Meyer\nAblösung: After Night');
+});
+
+test('whom the duty relieves is shown only when switched on, for own and colleague duties',()=>{
+  assert.equal(context({addRelief:true}).own().description.includes('Übernahme'),false);
+  const {c,own}=context({addRelieved:true});
+  assert.match(own().description,/Übernahme von: Before Night/);
+  assert.doesNotMatch(own().description,/Ablösung/);
+  const colleague=events(c,c.getColleagueRosterICal_('456',true))[0];
+  assert.match(colleague.description,/Übernahme von: Before Night/);
+});
+
+test('own templates shape titles and descriptions; provisional duties keep their prefix',()=>{
+  const settings={addTeamPartner:true,addRelieved:true,rosterTitleTemplate:'{beginn}–{ende} {code}',colleagueTitleTemplate:'{person}: {name}',
+    descriptionTemplate:'Crew: {team}\n[Ich löse ab: {übernahme}]\n{rolle}\n{hinweis}'};
+  const {c,own}=context(settings);
+  const event=own();
+  assert.equal(event.summary,'08:00–20:00 IT');
+  assert.equal(event.description,'Crew: Alex Meyer\nIch löse ab: Before Night\nNotSan');
+  const colleague=events(c,c.getColleagueRosterICal_('456',true))[0];
+  assert.equal(colleague.summary,'Alex Meyer: ITW (Tagdienst)');
+  assert.match(colleague.description,/^Crew: Own User\nIch löse ab: Before Night\nPlanzeiten aus der Legende/);
+  const request=c.teamRosterRequest_(JSON.parse(c.generateRosterPayload_(undefined,true)),false);
+  const rosters=c.loadTeamRosters_(request.monthParams,request.from,request.to,true);
+  const tentative=c.tentativeRosterDuties_(rosters,request,['2026-11'],c.getTeamDutyIndex_(request.monthParams,request.from,request.to));
+  assert.equal(c.shiftBlockTitle_(tentative.blocks[0]),'Vorläufig: 08:00–20:00 IT');
+  c.rosterTitleTemplate='[{rolle}]';
+  assert.equal(c.shiftBlockTitle_(tentative.blocks[0]),'Vorläufig: IT','an empty title falls back to the code');
+});
+
+test('consolidated blocks name a follow-up once, even with times in the title, and merge the crews',()=>{
+  const {c}=context({rosterTitleTemplate:'{code} {beginn}',consolidateEvents:true});
+  const block=(start,end,team)=>c.shiftBlock_({code:'RB',arbeitsplatz:'Wache',typ:'Rufbereitschaft',crew:{team},start:new Date(start),end:new Date(end)});
+  const merged=c.consolidateShiftBlocks_([block('2026-11-20T05:00:00Z','2026-11-21T05:00:00Z',['Bea']),block('2026-11-21T05:00:00Z','2026-11-22T05:00:00Z',['Chris'])]);
+  assert.equal(merged.length,1);
+  assert.deepEqual(Array.from(merged[0].fields.anschluss),[]);
+  assert.deepEqual(Array.from(merged[0].fields.team),['Bea','Chris']);
+  assert.equal(c.shiftBlockTitle_(merged[0]),'RB 06:00');
+});
+
+test('saving refuses unknown placeholders and oversized templates',()=>{
+  const {c}=setup();
+  assert.throws(()=>c.validatePreferences_({descriptionTemplate:'{typ}\n{fahrzeug}'}),/Beschreibungsvorlage: unbekannte Platzhalter \{fahrzeug\}/);
+  assert.throws(()=>c.validatePreferences_({rosterTitleTemplate:'x'.repeat(301)}),/höchstens 300 Zeichen/);
+  c.validatePreferences_({rosterTitleTemplate:'{code}',colleagueTitleTemplate:'{person}',descriptionTemplate:''});
+});

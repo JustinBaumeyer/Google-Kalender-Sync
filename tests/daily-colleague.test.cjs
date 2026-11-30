@@ -82,7 +82,7 @@ test('own and colleague duties share clock-based crew and relief matching',()=>{
   const index=c.getTeamDutyIndex_(request.monthParams,request.from,request.to);
   const shift={data:{key:{day:first},rosterDetails:{entries:[{shortName:'F',nameWorkplace:'AC 40 KTW 2',nameShiftType:'Frühdienst',from:'2026-11-12T07:30:00+01:00',to:'2026-11-12T16:00:00+01:00'}]}}};
   const own=c.parseShiftToCal_(shift,{F:definitions[0]},index).blocks[0];
-  assert.ok(own.extraLines.includes('Team: Alex Meyer'));assert.ok(own.extraLines.includes('Ablösung: First Late Crew'));
+  assert.ok(own.fields.team.includes('Alex Meyer'));assert.ok(own.fields['ablösung'].includes('First Late Crew'));
   const late=components(c,c.getColleagueRosterICal_('101',true)).map(component=>new c.ICAL.Event(component));
   assert.match(late[0].description,/Ablösung: Night Crew/);
   const night=components(c,c.getColleagueRosterICal_('111',true)).map(component=>new c.ICAL.Event(component));

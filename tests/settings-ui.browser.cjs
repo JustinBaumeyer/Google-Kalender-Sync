@@ -75,7 +75,8 @@ test('German page round-trips legacy settings and regex rules without JSON field
     await page.evaluate(()=>action('getAppState',''));
     const original=server.getAppState().settings;
     assert.equal(await page.locator('html').getAttribute('lang'),'de');
-    assert.equal(await page.locator('textarea:not([readonly])').count(),0);
+    // The description template is the only text box; no setting falls back to raw JSON.
+    assert.equal(await page.locator('textarea:not([readonly]):not([data-preference="descriptionTemplate"])').count(),0);
     assert.equal(await page.locator('[data-source-row]').count(),2);
     assert.equal(await page.locator('[data-rule-row]').count(),3);
     await save(page);
@@ -987,4 +988,34 @@ test('inviting someone names the second step: sharing the script project as view
     await page.locator('#adminPanel').screenshot({path:shot('access-sharing')});
     assert.deepEqual(errors,[]);
   }finally{await page.close();}
+});
+
+test('the template editor previews live, inserts placeholders, refuses typos and saves',async()=>{
+  const {page,app,errors}=await open({sourceCalendars:[['ROSTER','Dienstplan','5']]});
+  try {
+    await page.locator('#sectionNav [data-section="templates"]').click();
+    const description=page.getByRole('textbox',{name:'Beschreibung',exact:true});
+    const title=page.getByRole('textbox',{name:'Titel eigener Dienste',exact:true});
+    const preview=page.locator('#templatePreview');
+    await page.waitForFunction(()=>document.querySelector('#templatePreview strong'));
+    assert.equal(await preview.locator('strong').textContent(),'IT | ITW (Notfallsanitäter)');
+    await title.fill('{code} ab ');
+    await page.locator('#templateChips button',{hasText:'{beginn}'}).click();
+    assert.equal(await title.inputValue(),'{code} ab {beginn}','the chip goes where the caret was');
+    assert.equal(await preview.locator('strong').textContent(),'IT ab 08:00');
+    await description.fill('[Ich löse ab: {übernahme}]\n{fahrzeug}');
+    assert.match(await preview.textContent(),/Beschreibung: unbekannte Platzhalter \{fahrzeug\}/);
+    await page.getByRole('button',{name:'Einstellungen speichern',exact:true}).click();
+    assert.equal(await description.evaluate(control=>control.validationMessage),'Unbekannte Platzhalter: {fahrzeug}');
+    await description.fill('[Ich löse ab: {übernahme}]');
+    assert.equal(await preview.locator('pre').textContent(),'Ich löse ab: Dana Schulz');
+    await page.locator('#templates').screenshot({path:shot('vorlagen-desktop')});
+    await save(page);
+    const saved=JSON.parse(app.users.get(alice).get('preferences'));
+    assert.equal(saved.rosterTitleTemplate,'{code} ab {beginn}');
+    assert.equal(saved.descriptionTemplate,'[Ich löse ab: {übernahme}]');
+    await page.getByRole('button',{name:'Standard wiederherstellen',exact:true}).click();
+    assert.equal(await preview.locator('strong').textContent(),'IT | ITW (Notfallsanitäter)');
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
 });

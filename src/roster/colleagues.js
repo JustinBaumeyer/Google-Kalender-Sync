@@ -37,7 +37,7 @@ function getColleagueRosterICal_(employeeId, skipTokenRefresh) {
   }
   var request = teamRosterRequest_(JSON.parse(generateRosterPayload_(undefined, true)), addRelief);
   var rosters = currentTeamRosters_(request);
-  var teamIndex = addTeamPartner || addRelief ? buildTeamDutyIndex_(rosters) : {};
+  var teamIndex = teamCrewWanted_() ? buildTeamDutyIndex_(rosters) : {};
   var people = teamRosterPeople_(rosters);
   var person = people.find(function (item) {
     return item.id == employeeId;
@@ -56,34 +56,21 @@ function getColleagueRosterICal_(employeeId, skipTokenRefresh) {
   var events = new Map();
   forEachTeamDuty_(rosters, employeeId, request, function (duty) {
     var uid = "team-roster-" + employeeId + "-" + duty.date + "-" + encodeURIComponent(duty.code);
-    var crew = teamDescriptionLines_(
-      teamIndex,
-      employeeId,
-      teamDayKey_(duty.instant),
-      duty.code,
-      duty.entry,
-      duty.span
+    events.set(
+      uid,
+      shiftBlockToICal_(
+        teamDutyBlock_(duty, employeeId, teamIndex, {
+          uid: uid,
+          person: personTitle,
+          colleague: true,
+          transparent: true,
+          keepSeparate: true,
+          hinweis: duty.span
+            ? "Planzeiten aus der Legende der Teamübersicht. Individuelle Abweichungen sind darin nicht enthalten."
+            : ""
+        })
+      )
     );
-    var content;
-    if (duty.span) {
-      content = shiftBlockToICal_({
-        uid: uid,
-        shortName: duty.code,
-        summary: personTitle + " · " + duty.code,
-        longName: duty.entry.longName || duty.code,
-        shiftType: duty.type,
-        start: duty.span.start,
-        end: duty.span.end,
-        extraLines: [
-          "Planzeiten aus der Legende der Teamübersicht. Individuelle Abweichungen sind darin nicht enthalten."
-        ].concat(crew),
-        transparent: true,
-        keepSeparate: true
-      });
-    } else {
-      content = allDayTeamDuty_(uid, duty, personTitle + " · " + duty.code, crew);
-    }
-    events.set(uid, content);
   });
   return (
     "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//DienstplanSync/Team//DE\n" +
@@ -139,24 +126,40 @@ function forEachTeamDuty_(rosters, employeeId, request, visit) {
   });
 }
 
-/** A duty without clear plan times is shown for the whole day and never blocks it. */
-function allDayTeamDuty_(uid, duty, summary, extraLines) {
-  var start = new Date(duty.date + "T00:00:00Z");
-  return generateAllDayICalEntry_(
-    uid,
-    start,
-    new Date(start.getTime() + 86400000),
-    summary,
-    [
-      duty.entry.longName || duty.code,
-      duty.type,
+/**
+ * One duty of the team view as a shift block, with its crew. A duty without clear plan
+ * times becomes an all-day block, and its description says why.
+ */
+function teamDutyBlock_(duty, employeeId, teamIndex, extra) {
+  var notes = [].concat(extra.hinweis || []);
+  if (!duty.span)
+    notes.push(
       duty.entry.isFlexiTime === true
         ? "Flexible Dienstzeit laut Legende; ganztägig dargestellt."
         : "Keine eindeutigen vollständigen Planzeiten in der Legende; ganztägig dargestellt."
-    ]
-      .concat(extraLines)
-      .join("\n"),
-    { transparent: true, keepSeparate: true }
+    );
+  return shiftBlock_(
+    Object.assign(
+      {
+        code: duty.code,
+        arbeitsplatz: duty.entry.longName,
+        name: duty.entry.longName || duty.code,
+        typ: duty.type,
+        crew: teamCrew_(
+          teamIndex,
+          employeeId,
+          teamDayKey_(duty.instant),
+          duty.code,
+          duty.entry,
+          duty.span
+        ),
+        day: duty.date,
+        start: duty.span && duty.span.start,
+        end: duty.span && duty.span.end
+      },
+      extra,
+      { hinweis: notes }
+    )
   );
 }
 
@@ -198,42 +201,19 @@ function tentativeRosterDuties_(rosters, request, months, teamIndex) {
   var result = { blocks: [], allDay: [] };
   forEachTeamDuty_(rosters, String(rosterUserId), request, function (duty) {
     if (months.indexOf(duty.date.slice(0, 7)) == -1) return;
-    var summary =
-      "Vorläufig: " + duty.code + (duty.entry.longName ? " | " + duty.entry.longName : "");
-    var lines = [
-      "Vorläufig aus der Teamübersicht: Der Dienstplan für diesen Monat ist noch nicht veröffentlicht. Planzeiten laut Legende; bis zur Veröffentlichung kann sich noch etwas ändern."
-    ].concat(
-      teamDescriptionLines_(
-        teamIndex,
-        rosterUserId,
-        teamDayKey_(duty.instant),
-        duty.code,
-        duty.entry,
-        duty.span
-      )
-    );
-    if (!duty.span) {
-      result.allDay.push(
-        allDayTeamDuty_(
-          "tentative-" + duty.date + "-" + encodeURIComponent(duty.code),
-          duty,
-          summary,
-          lines
-        )
-      );
-      return;
-    }
-    result.blocks.push({
-      shortName: duty.code,
-      summary: summary,
-      longName: duty.entry.longName,
-      shiftType: duty.type,
-      extraLines: lines,
-      start: duty.span.start,
-      end: duty.span.end,
-      transparent: oncallAsFree && duty.type == "Rufbereitschaft",
-      tentative: true
+    var block = teamDutyBlock_(duty, rosterUserId, teamIndex, {
+      tentative: true,
+      hinweis:
+        "Vorläufig aus der Teamübersicht: Der Dienstplan für diesen Monat ist noch nicht veröffentlicht. Planzeiten laut Legende; bis zur Veröffentlichung kann sich noch etwas ändern.",
+      transparent: !duty.span || (oncallAsFree && duty.type == "Rufbereitschaft")
     });
+    if (duty.span) {
+      result.blocks.push(block);
+    } else {
+      block.uid = "tentative-" + duty.date + "-" + encodeURIComponent(duty.code);
+      block.keepSeparate = true;
+      result.allDay.push(shiftBlockToICal_(block));
+    }
   });
   return result;
 }

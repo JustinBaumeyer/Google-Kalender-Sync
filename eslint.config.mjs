@@ -42,7 +42,9 @@ const appsScript = Object.fromEntries(
 const preferences = Object.fromEntries(
   Object.keys(
     new Function(
-      readFileSync(new URL("./src/settings/preferences.js", import.meta.url), "utf8") +
+      // The defaults include the templates, which load first in Code.gs.
+      readFileSync(new URL("./src/shared/templates.js", import.meta.url), "utf8") +
+        readFileSync(new URL("./src/settings/preferences.js", import.meta.url), "utf8") +
         "\nreturn preferenceDefaults;"
     )()
   ).map((name) => [name, "writable"])

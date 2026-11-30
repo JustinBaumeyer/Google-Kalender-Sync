@@ -1,0 +1,112 @@
+/**
+ * Title and description templates for duty events. Shared by the server, which renders
+ * the events, and the settings page, which checks and previews a template as it is typed.
+ *
+ * {name} inserts a value. A part in square brackets is left out when every placeholder
+ * in it is empty, so "[Team: {team}]" disappears without a team. A line that becomes
+ * empty through its placeholders is left out as well; lines written empty stay.
+ */
+var templatePlaceholders = [
+  ["code", "Dienstkürzel", "IT"],
+  ["arbeitsplatz", "Arbeitsplatz, bei Teamdaten der Name aus der Legende", "ITW"],
+  ["rolle", "Rolle im eigenen Dienstplan", "Notfallsanitäter"],
+  ["name", "Name des Dienstes laut Legende", "ITW (Tagdienst)"],
+  ["typ", "Dienstart", "Tagdienst"],
+  ["beginn", "Beginn (Uhrzeit)", "08:00"],
+  ["ende", "Ende (Uhrzeit)", "20:00"],
+  ["dauer", "Dauer", "12h00"],
+  ["person", "Ausgewählte Person", "Alex Meyer"],
+  ["bemerkung", "Bemerkung zum Dienst", "Einweisung neuer Kollege"],
+  ["tagesbemerkung", "Bemerkung zum Tag", "Fortbildung ab 14 Uhr"],
+  ["team", "Teampartner", "Bea Müller"],
+  ["ablösung", "Wer dich ablöst", "Chris Weber"],
+  ["übernahme", "Wen du ablöst", "Dana Schulz"],
+  ["anschluss", "Zusammengefasste Folgedienste", "IN | ITW"],
+  ["hinweis", "Hinweise der App, etwa zu vorläufigen Diensten", ""]
+];
+
+var templateDefaults = {
+  rosterTitleTemplate: "{code}[ | {arbeitsplatz}][ ({rolle})]",
+  colleagueTitleTemplate: "{person} · {code}",
+  descriptionTemplate: [
+    "{name}",
+    "{typ}[ · {dauer}]",
+    "{bemerkung}",
+    "{tagesbemerkung}",
+    "[Team: {team}]",
+    "[Ablösung: {ablösung}]",
+    "[Übernahme von: {übernahme}]",
+    "[Anschluss: {anschluss}]",
+    "{hinweis}"
+  ].join("\n")
+};
+
+var templateTokenPattern = /\{([^{}\s]*)\}/g;
+
+/** The placeholder names a template uses that do not exist, each once. */
+function unknownTemplatePlaceholders_(template) {
+  var known = new Set(
+    templatePlaceholders.map(function (row) {
+      return row[0];
+    })
+  );
+  var unknown = [];
+  String(template).replace(templateTokenPattern, function (token, name) {
+    if (!known.has(name) && unknown.indexOf(name) == -1) unknown.push(name);
+    return token;
+  });
+  return unknown;
+}
+
+function renderTemplate_(template, values) {
+  var value = function (name) {
+    var text = values[name];
+    return text == null ? "" : String(text);
+  };
+  var names = function (text) {
+    var found = [];
+    text.replace(templateTokenPattern, function (token, name) {
+      found.push(name);
+      return token;
+    });
+    return found;
+  };
+  var lines = [];
+  String(template)
+    .split("\n")
+    .forEach(function (line) {
+      var dynamic = names(line).length > 0;
+      var text = line
+        .replace(/\[([^[\]]*)\]/g, function (part, inner) {
+          var inside = names(inner);
+          if (!inside.length) return part; // Brackets without placeholders are text.
+          return inside.some(function (name) {
+            return value(name).trim();
+          })
+            ? inner
+            : "";
+        })
+        .replace(templateTokenPattern, function (token, name) {
+          return value(name);
+        });
+      if (dynamic && !text.trim()) return;
+      lines.push(text.replace(/\s+$/, ""));
+    });
+  return lines.join("\n");
+}
+
+/** A title is one line, whatever the values contain. */
+function renderTitleTemplate_(template, values) {
+  return renderTemplate_(String(template).replace(/\n/g, " "), values)
+    .replace(/\s*\n\s*/g, " ")
+    .trim();
+}
+
+/** Example values, for the preview on the settings page. */
+function templateExampleValues_() {
+  var values = {};
+  templatePlaceholders.forEach(function (row) {
+    values[row[0]] = row[2];
+  });
+  return values;
+}
