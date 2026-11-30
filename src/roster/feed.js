@@ -76,21 +76,23 @@ function getRosterICal_(skipTokenRefresh) {
     var teamIndex = {},
       teamRosters = null,
       request = null;
-    // Older installations predate the setting; it is then off.
-    var tentativeMonths =
-      typeof addTentativeRoster != "undefined" && addTentativeRoster
-        ? unpublishedRosterMonths_(jsonResponse, JSON.parse(payload))
-        : [];
-    if (addTeamPartner || addRelief || tentativeMonths.length) {
+    var tentativeMonths = preference_("addTentativeRoster")
+      ? unpublishedRosterMonths_(jsonResponse, JSON.parse(payload))
+      : [];
+    if (teamCrewWanted_() || tentativeMonths.length) {
       try {
-        request = teamRosterRequest_(JSON.parse(payload), addRelief);
+        request = teamRosterRequest_(
+          JSON.parse(payload),
+          teamCrewWanted_("ablösung"),
+          teamCrewWanted_("übernahme")
+        );
         teamRosters = loadTeamRosters_(
           request.monthParams,
           request.from,
           request.to,
           tentativeMonths.length > 0
         );
-        if (addTeamPartner || addRelief) teamIndex = buildTeamDutyIndex_(teamRosters);
+        if (teamCrewWanted_()) teamIndex = buildTeamDutyIndex_(teamRosters);
       } catch (e) {
         if (e.syncPaused || tentativeMonths.length) throw e;
         log_("Could not build team-duty index: " + (e.message || e));

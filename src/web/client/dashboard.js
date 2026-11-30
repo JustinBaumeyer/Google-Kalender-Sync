@@ -9,6 +9,10 @@ function render(state) {
     "rosterSettings",
     "eventSettings",
     "advancedSettings",
+    "templateSettings",
+    "templateChips",
+    "templateCrewLines",
+    "templatePreview",
     "shiftCodes"
   ].forEach((id) => $(id).replaceChildren());
   $("account").textContent = state.email;

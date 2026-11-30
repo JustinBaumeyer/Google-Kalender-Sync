@@ -15,8 +15,7 @@ const readers = new Map(),
   ruleReaders = new Map();
 let annualReport = null,
   annualDutyPage = 0,
-  annualDutyFilter = "all",
-  annualPrinting = false;
+  annualDutyFilter = "all";
 const annualRegions = [
   ["NW", "Nordrhein-Westfalen"],
   ["BW", "Baden-Württemberg"],

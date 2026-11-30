@@ -75,7 +75,8 @@ test('German page round-trips legacy settings and regex rules without JSON field
     await page.evaluate(()=>action('getAppState',''));
     const original=server.getAppState().settings;
     assert.equal(await page.locator('html').getAttribute('lang'),'de');
-    assert.equal(await page.locator('textarea:not([readonly])').count(),0);
+    // The description template is the only text box; no setting falls back to raw JSON.
+    assert.equal(await page.locator('textarea:not([readonly]):not([data-preference="descriptionTemplate"])').count(),0);
     assert.equal(await page.locator('[data-source-row]').count(),2);
     assert.equal(await page.locator('[data-rule-row]').count(),3);
     await save(page);
@@ -396,6 +397,7 @@ test('annual report merges identical night windows, groups stations and exports 
     assert.equal(await page.locator('#annualMonthDetails th:not([hidden])').count(),9);
     assert.equal(await page.locator('#annualMonths tr').first().locator('td').count(),9);
     await page.locator('#annualFirstStation').fill('  würselen  2  ');
+    assert.equal(await page.locator('#annualStationSummary').textContent(),'Erste Tätigkeitsstätte: würselen  2. 1 Dienstblock anderen Rettungswachen zugeordnet – Würselen 1: 1. Auswärtstätigkeit jeweils prüfen.');
     assert.equal(await page.locator('[data-annual-class]').nth(1).textContent(),'Andere Rettungswache / prüfen');
     assert.equal(await page.locator('[data-annual-class]').nth(2).textContent(),'Wache zuordnen / prüfen');
     await page.locator('#annualStationDetails summary').click();
@@ -415,8 +417,9 @@ test('annual report merges identical night windows, groups stations and exports 
     assert.equal(app.users.get(alice).get('preferences'),preferences);assert.equal(app.users.get(alice).size,savedCount);
     assert.equal(calls.includes('saveAppSettings'),false);assert.equal(calls.includes('startSync'),false);
     assert.equal(await page.locator('[data-preference="howFrequent"]').inputValue(),'30');
-    await page.evaluate(()=>window.print=()=>{window.reportPrinted=Array.from(document.querySelectorAll('#annualResults details')).every(node=>node.open);});await page.locator('#annualPrint').click();assert.equal(await page.evaluate(()=>window.reportPrinted),true);
+    await page.evaluate(()=>window.print=()=>{window.reportPrinted=Array.from(document.querySelectorAll('#annualResults details:not(#annualDutyDetails)')).every(node=>node.open);});await page.locator('#annualPrint').click();assert.equal(await page.evaluate(()=>window.reportPrinted),true);
     await page.emulateMedia({media:'print'});assert.equal(await page.locator('#preferences').isVisible(),false);assert.equal(await page.locator('#annualResults').isVisible(),true);
+    assert.equal(await page.locator('#annualDutyDetails').isVisible(),false,'the printout leaves out the single duties');assert.equal(await page.locator('#annualMonthDetails').isVisible(),true);
     await page.emulateMedia({media:'screen'});await page.locator('#annualNightStart').selectOption('20');assert.equal(await page.locator('#annualMonthDetails th:not([hidden])').count(),8);await page.locator('#annualStationDetails summary').click();await page.locator('#annualDutyDetails summary').click();await page.getByText('Weitere Optionen',{exact:true}).click();await page.locator('#annualPanel').screenshot({path:shot('jahresuebersicht-desktop')});
     await page.locator('#annualYear').fill('2025');await page.locator('#annualYear').blur();assert.equal(await page.locator('#annualDownload').isDisabled(),true);
     assert.deepEqual(errors,[]);
@@ -552,7 +555,7 @@ test('a 110-duty report pages and filters locally while CSV and printing include
     const csv=await page.evaluate(()=>annualCsv());assert.equal(csv.split('\r\n').length,111);assert.ok(csv.includes('"12,5"'));
     await page.evaluate(()=>window.print=()=>{window.printedDutyCount=document.querySelectorAll('#annualRows tr').length;});
     await page.locator('#annualPrint').click();
-    assert.equal(await page.evaluate(()=>window.printedDutyCount),110);
+    assert.equal(await page.evaluate(()=>window.printedDutyCount),1,'printing keeps the filtered page instead of listing every duty');
     assert.equal(await page.locator('#annualRows tr').count(),1);
     assert.equal(await page.locator('#annualDutyFilter').inputValue(),'edited');
     assert.equal(requests.length,sourceRequests);assert.equal(calls.filter(method=>method==='getAnnualRosterSummary').length,1);
@@ -689,8 +692,9 @@ test('legend plan times keep consecutive colleague early duties separate with cr
     await row.getByRole('button',{name:'Suchen',exact:true}).click();
     await row.getByText('1 Treffer. Bitte die Person auswählen.',{exact:true}).waitFor();
     await row.getByLabel('Person auswählen',{exact:true}).selectOption('456');
-    await page.locator('[data-preference="addTeamPartner"]').check();
-    await page.locator('[data-preference="addRelief"]').check();
+    await page.locator('#templates summary').click();
+    await page.getByRole('button',{name:'+ Teampartner',exact:true}).click();
+    await page.getByRole('button',{name:'+ Ablösung',exact:true}).click();
     await save(page);
     await page.locator('#sync').click();await page.getByText('Sync beendet.',{exact:true}).waitFor();
     assert.equal(writes.length,2);
@@ -698,10 +702,10 @@ test('legend plan times keep consecutive colleague early duties separate with cr
     assert.ok(writes.every(event=>!event.start.date&&event.description.includes('Frühdienst · 08h30')&&event.description.includes('Planzeiten aus der Legende')));
     assert.ok(writes.every(event=>event.description.includes('Team: Intern Example (Prakti.), Own User')&&event.description.includes('Ablösung: Late Partner')));
     assert.ok(writes.every(event=>!event.description.includes('Alex Meyer')));
-    assert.equal(server.getAppState().settings.addTeamPartner,true);assert.equal(server.getAppState().settings.addRelief,true);
+    assert.match(server.getAppState().settings.descriptionTemplate,/\[Team: \{team\}\]\n\[Ablösung: \{ablösung\}\]/);
     assert.equal(team.requests.filter(request=>request.url.endsWith('team-duty/preload')).length,9);
     assert.equal(team.requests.filter(request=>request.url.includes('team-duty/roster/')).length,4);
-    assert.equal(await page.locator('[data-preference="addRelief"]').isChecked(),true);
+    assert.match(await page.getByRole('textbox',{name:'Beschreibung',exact:true}).inputValue(),/\{ablösung\}/);
     assert.deepEqual(errors,[]);
   }finally{await page.close();}
 });
@@ -987,4 +991,38 @@ test('inviting someone names the second step: sharing the script project as view
     await page.locator('#adminPanel').screenshot({path:shot('access-sharing')});
     assert.deepEqual(errors,[]);
   }finally{await page.close();}
+});
+
+test('the template editor previews live, inserts placeholders, refuses typos and saves',async()=>{
+  const {page,app,errors}=await open({sourceCalendars:[['ROSTER','Dienstplan','5']]});
+  try {
+    await page.locator('#sectionNav [data-section="templates"]').click();
+    const description=page.getByRole('textbox',{name:'Beschreibung',exact:true});
+    const title=page.getByRole('textbox',{name:'Titel eigener Dienste',exact:true});
+    const preview=page.locator('#templatePreview');
+    await page.waitForFunction(()=>document.querySelector('#templatePreview strong'));
+    assert.equal(await preview.locator('strong').textContent(),'IT | ITW (Notfallsanitäter)');
+    await title.fill('{code} ab ');
+    await page.locator('#templateChips button',{hasText:'{beginn}'}).click();
+    assert.equal(await title.inputValue(),'{code} ab {beginn}','the chip goes where the caret was');
+    assert.equal(await preview.locator('strong').textContent(),'IT ab 08:00');
+    await description.fill('[Ich löse ab: {übernahme}]\n{fahrzeug}');
+    assert.match(await preview.textContent(),/Beschreibung: unbekannte Platzhalter \{fahrzeug\}/);
+    await page.getByRole('button',{name:'Einstellungen speichern',exact:true}).click();
+    assert.equal(await description.evaluate(control=>control.validationMessage),'Unbekannte Platzhalter: {fahrzeug}');
+    await description.fill('{typ}');
+    await page.getByRole('button',{name:'+ Ablösung',exact:true}).click();
+    await page.getByRole('button',{name:'+ Ablösung',exact:true}).click();
+    assert.equal(await description.inputValue(),'{typ}\n[Ablösung: {ablösung}]','a crew line is added once');
+    await description.fill('[Ich löse ab: {übernahme}]');
+    assert.equal(await preview.locator('pre').textContent(),'Ich löse ab: Dana Schulz');
+    await page.locator('#templates').screenshot({path:shot('vorlagen-desktop')});
+    await save(page);
+    const saved=JSON.parse(app.users.get(alice).get('preferences'));
+    assert.equal(saved.rosterTitleTemplate,'{code} ab {beginn}');
+    assert.equal(saved.descriptionTemplate,'[Ich löse ab: {übernahme}]');
+    await page.getByRole('button',{name:'Standard wiederherstellen',exact:true}).click();
+    assert.equal(await preview.locator('strong').textContent(),'IT | ITW (Notfallsanitäter)');
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
 });

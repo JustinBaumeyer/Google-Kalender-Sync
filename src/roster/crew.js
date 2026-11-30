@@ -146,11 +146,17 @@ function resolveTeamDuty_(index, employeeId, day, code, entry, span) {
   return null;
 }
 
-/** Crew overlap and relief boundaries use instants, never the wording of a shift type. */
-function teamDescriptionLines_(index, employeeId, day, code, entry, span) {
-  if (!index || !index.byEmployee || day == null) return [];
+/**
+ * Who works with a duty: team partners on the same assignment at the same time, who
+ * relieves it (starts when it ends) and whom it relieves (ends when it starts). Overlap
+ * and boundaries use instants, never the wording of a shift type. Each list is filled
+ * only when its setting is on.
+ */
+function teamCrew_(index, employeeId, day, code, entry, span) {
+  var crew = { team: [], ablösung: [], übernahme: [] };
+  if (!index || !index.byEmployee || day == null) return crew;
   var current = resolveTeamDuty_(index, employeeId, day, code, entry, span);
-  if (!current) return [];
+  if (!current) return crew;
   var duties = index.byAssignment.get(current.assignment) || [];
   function names(rows) {
     var people = new Map();
@@ -172,24 +178,44 @@ function teamDescriptionLines_(index, employeeId, day, code, entry, span) {
       return a.localeCompare(b, "de");
     });
   }
-  var lines = [];
-  if (addTeamPartner) {
-    var partners = names(
+  if (teamCrewWanted_("team"))
+    crew.team = names(
       duties.filter(function (duty) {
         return current.span && duty.span
           ? duty.span.start < current.span.end && duty.span.end > current.span.start
           : !current.span && !duty.span && duty.day == current.day && duty.type == current.type;
       })
     );
-    if (partners.length) lines.push("Team: " + partners.join(", "));
-  }
-  if (addRelief && current.span) {
-    var relief = names(
+  if (teamCrewWanted_("ablösung") && current.span)
+    crew.ablösung = names(
       duties.filter(function (duty) {
         return duty.span && duty.span.start.getTime() == current.span.end.getTime();
       })
     );
-    if (relief.length) lines.push("Ablösung: " + relief.join(", "));
-  }
-  return lines;
+  if (teamCrewWanted_("übernahme") && current.span)
+    crew.übernahme = names(
+      duties.filter(function (duty) {
+        return duty.span && duty.span.end.getTime() == current.span.start.getTime();
+      })
+    );
+  return crew;
+}
+
+/** Previews and connection tests skip the team view, whatever the templates use. */
+var teamCrewSuspended = false;
+
+/**
+ * Whether a template uses a crew placeholder ("team", "ablösung", "übernahme"), or
+ * any of them without a name. Only then does the sync work them out.
+ */
+function teamCrewWanted_(name) {
+  if (teamCrewSuspended) return false;
+  var used = function (placeholder) {
+    return ["rosterTitleTemplate", "colleagueTitleTemplate", "descriptionTemplate"].some(
+      function (setting) {
+        return String(preference_(setting)).indexOf("{" + placeholder + "}") != -1;
+      }
+    );
+  };
+  return name ? used(name) : ["team", "ablösung", "übernahme"].some(used);
 }

@@ -46,6 +46,26 @@ function validatePreferences_(settings) {
     throw new Error("Das Intervall muss zwischen 1 und 1440 Minuten liegen");
   if (settings.consolidateMaxGapMinutes !== undefined && settings.consolidateMaxGapMinutes < 0)
     throw new Error("Die erlaubte Lücke darf nicht negativ sein");
+  [
+    ["rosterTitleTemplate", "Titelvorlage für eigene Dienste", 300],
+    ["colleagueTitleTemplate", "Titelvorlage für ausgewählte Personen", 300],
+    ["descriptionTemplate", "Beschreibungsvorlage", 3000]
+  ].forEach(function (row) {
+    var template = settings[row[0]];
+    if (template === undefined) return;
+    if (template.length > row[2]) throw new Error(row[1] + ": höchstens " + row[2] + " Zeichen");
+    var unknown = unknownTemplatePlaceholders_(template);
+    if (unknown.length)
+      throw new Error(
+        row[1] +
+          ": unbekannte Platzhalter " +
+          unknown
+            .map(function (name) {
+              return "{" + name + "}";
+            })
+            .join(", ")
+      );
+  });
   if (settings.rosterUrl !== undefined && !/^https:\/\//i.test(settings.rosterUrl))
     throw new Error("Die Dienstplan-Adresse muss mit https:// beginnen");
   if (settings.rosterTimeZone !== undefined) {

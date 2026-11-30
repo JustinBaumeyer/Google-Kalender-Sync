@@ -93,22 +93,19 @@ function downloadAnnualCsv() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 let annualPrintState = null;
+/** The printout is the summary; the list of single duties stays in the CSV. */
 function expandAnnualForPrint() {
   if (annualPrintState) return;
-  annualPrintState = Array.from($("annualResults").querySelectorAll("details"), (node) => [
-    node,
-    node.open
-  ]);
+  annualPrintState = Array.from(
+    $("annualResults").querySelectorAll("details:not(#annualDutyDetails)"),
+    (node) => [node, node.open]
+  );
   annualPrintState.forEach(([node]) => (node.open = true));
-  annualPrinting = true;
-  renderAnnualDuties();
 }
 function restoreAnnualAfterPrint() {
   if (!annualPrintState) return;
   annualPrintState.forEach(([node, open]) => (node.open = open));
   annualPrintState = null;
-  annualPrinting = false;
-  renderAnnualDuties();
 }
 function printAnnualReport() {
   if (!annualVisibleInputsValid()) return;

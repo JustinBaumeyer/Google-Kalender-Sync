@@ -76,7 +76,6 @@ async function action(method, text, saveFirst = false) {
       annualReport = null;
       annualDutyPage = 0;
       annualDutyFilter = "all";
-      annualPrinting = false;
       $("annualDutyFilter").value = "all";
       annualAbsence.clear();
       annualVehicleStations.clear();

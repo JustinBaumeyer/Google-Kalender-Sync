@@ -8,6 +8,7 @@
     <button type="button" data-section="sectionSources">Quellen</button>
     <button type="button" data-section="sectionSchedule">Zeitplan</button>
     <button type="button" data-section="sectionContent">Inhalte</button>
+    <button type="button" data-section="templates">Vorlagen</button>
     <button type="button" data-section="sectionEvents">Termine</button>
     <button type="button" data-section="sectionRules">Ausblenden</button>
     <button type="button" data-section="advanced">Erweitert</button>
@@ -70,6 +71,27 @@
       <h2>Was soll übernommen werden?</h2>
       <div class="grid" id="rosterSettings"></div>
     </section>
+    <details class="panel" id="templates"
+      ><summary>Titel und Beschreibung anpassen</summary>
+      <p class="muted"
+        >Gilt für Dienste aus deinem Dienstplan, vorläufige Dienste und ausgewählte Personen. Ein
+        Platzhalter wie <code>{team}</code> setzt einen Wert ein. Ein Teil in eckigen Klammern wie
+        <code>[Team: {team}]</code> entfällt, wenn seine Platzhalter leer sind, ebenso eine Zeile,
+        die dadurch leer bleibt. Vorläufige Dienste beginnen immer mit „Vorläufig:“.</p
+      >
+      <p class="muted"
+        >Teampartner (<code>{team}</code>), Ablösung (<code>{ablösung}</code>: wer beginnt, wenn
+        dein Dienst endet) und Übernahme (<code>{übernahme}</code>: wessen Dienst endet, wenn deiner
+        beginnt) ermittelt die App aus der Teamübersicht, aber nur, wenn eine Vorlage sie verwendet.
+        Ohne eindeutige Planzeiten wird keine Ablösung abgeleitet.</p
+      >
+      <div class="grid" id="templateSettings"></div>
+      <div class="actions" id="templateCrewLines"></div>
+      <p class="muted spaced">Platzhalter an der Cursorposition einfügen:</p>
+      <div class="template-chips" id="templateChips"></div>
+      <div class="template-preview" id="templatePreview" aria-live="polite"></div>
+      <button type="button" id="resetTemplates" class="secondary">Standard wiederherstellen</button>
+    </details>
     <section id="sectionEvents">
       <h2>Termine & Verlauf</h2>
       <p class="muted">Vergangene Termine bleiben standardmäßig erhalten.</p>

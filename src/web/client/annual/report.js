@@ -39,15 +39,32 @@ function renderAnnualAnnotations() {
     " · über 12 Stunden: " +
     over12;
   const first = $("annualFirstStation").value.trim();
-  const away = annualReport.rows.filter(
-    (row) => annualClass(row) === "Andere Rettungswache / prüfen"
-  ).length;
+  // Blocks at another station have exactly one station; count them per station.
+  const awayByStation = new Map();
+  annualReport.rows
+    .filter((row) => annualClass(row) === "Andere Rettungswache / prüfen")
+    .forEach((row) => {
+      const name = annualStationsForDuty(row)[0],
+        key = annualStationKey(name),
+        entry = awayByStation.get(key) || { name, count: 0 };
+      entry.count++;
+      awayByStation.set(key, entry);
+    });
+  const away = Array.from(awayByStation.values()).sort(
+    (a, b) => b.count - a.count || a.name.localeCompare(b.name, "de")
+  );
+  const awayTotal = away.reduce((sum, entry) => sum + entry.count, 0);
   $("annualStationSummary").textContent = first
     ? "Erste Tätigkeitsstätte: " +
       first +
       ". " +
-      away +
-      " Dienstblöcke anderen Rettungswachen zugeordnet. Auswärtstätigkeit jeweils prüfen."
+      awayTotal +
+      (awayTotal === 1 ? " Dienstblock" : " Dienstblöcke") +
+      " anderen Rettungswachen zugeordnet" +
+      (away.length
+        ? " – " + away.map((entry) => entry.name + ": " + entry.count).join(" · ")
+        : "") +
+      ". Auswärtstätigkeit jeweils prüfen."
     : "Wähle die vom Arbeitgeber festgelegte erste Tätigkeitsstätte. Fahrzeuge derselben Wache werden zusammengefasst.";
   renderAnnualStationChoices();
 }

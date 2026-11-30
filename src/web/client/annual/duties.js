@@ -115,14 +115,11 @@ function changeAnnualDutyPage(offset) {
 }
 function renderAnnualDuties() {
   if (!annualReport) return;
-  const rows = annualPrinting
-    ? annualReport.rows
-    : annualReport.rows.filter(annualDutyMatchesFilter);
+  const rows = annualReport.rows.filter(annualDutyMatchesFilter);
   const size = 20;
-  if (!annualPrinting)
-    annualDutyPage = Math.max(0, Math.min(annualDutyPage, Math.ceil(rows.length / size) - 1));
-  const start = annualPrinting ? 0 : annualDutyPage * size;
-  const visible = annualPrinting ? rows : rows.slice(start, start + size);
+  annualDutyPage = Math.max(0, Math.min(annualDutyPage, Math.ceil(rows.length / size) - 1));
+  const start = annualDutyPage * size;
+  const visible = rows.slice(start, start + size);
   $("annualRows").replaceChildren(...visible.map(createAnnualDutyRow));
   const range =
     visible.length === 1 ? String(start + 1) : start + 1 + "–" + (start + visible.length);

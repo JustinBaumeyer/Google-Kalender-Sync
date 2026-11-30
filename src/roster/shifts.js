@@ -44,45 +44,31 @@ function parseShiftToCal_(shift, legend, teamIndex) {
   blocks.forEach((block) => {
     var leg = legend[block.shortName] || {};
     var shiftType = leg.shiftTypeName || block.nameShiftType || "";
-
-    // Title: "<code> | <workplace> (<role>)" — shift type lives in the description.
-    var title =
-      block.shortName +
-      " | " +
-      block.nameWorkplace +
-      (block.nameRole ? " (" + block.nameRole + ")" : "");
-
-    // Extra description lines (rendered after the name/type/duration lines):
-    // remarks, day note, team partners and relief crew.
-    var extraLines = [];
-    if (block.remark) extraLines.push(block.remark);
-    if (tagesbemerkung) extraLines.push(tagesbemerkung);
-
     var dayKey = teamDayKey_((shift.data.key && shift.data.key.day) || block.start);
-    extraLines = extraLines.concat(
-      teamDescriptionLines_(
-        teamIndex,
-        rosterUserId,
-        dayKey,
-        block.shortName,
-        Object.assign({ longName: block.nameWorkplace, shiftTypeName: shiftType }, leg),
-        { start: block.start, end: block.end }
-      )
+    var crew = teamCrew_(
+      teamIndex,
+      rosterUserId,
+      dayKey,
+      block.shortName,
+      Object.assign({ longName: block.nameWorkplace, shiftTypeName: shiftType }, leg),
+      { start: block.start, end: block.end }
     );
-
-    // On-call (Rufbereitschaft) standby should not block availability.
-    var transparent = oncallAsFree && shiftType == "Rufbereitschaft";
-
-    result.push({
-      shortName: block.shortName,
-      summary: title,
-      longName: leg.longName,
-      shiftType: shiftType,
-      extraLines: extraLines,
-      start: block.start,
-      end: block.end,
-      transparent: transparent
-    });
+    result.push(
+      shiftBlock_({
+        code: block.shortName,
+        arbeitsplatz: block.nameWorkplace,
+        rolle: block.nameRole,
+        name: leg.longName,
+        typ: shiftType,
+        bemerkung: block.remark,
+        tagesbemerkung: tagesbemerkung,
+        crew: crew,
+        start: block.start,
+        end: block.end,
+        // On-call (Rufbereitschaft) standby should not block availability.
+        transparent: oncallAsFree && shiftType == "Rufbereitschaft"
+      })
+    );
   });
   return { blocks: result };
 }
@@ -119,13 +105,13 @@ function consolidateShiftBlocks_(blocks) {
     var prev = lastByKey[key];
     if (prev && block.start.getTime() <= prev.end.getTime() + gapMillis) {
       if (block.end.getTime() > prev.end.getTime()) prev.end = block.end;
-      if (
-        block.summary != prev.summary &&
-        prev.extraLines.indexOf("Anschluss: " + block.summary) == -1
-      )
-        prev.extraLines.push("Anschluss: " + block.summary);
-      block.extraLines.forEach(function (line) {
-        if (prev.extraLines.indexOf(line) == -1) prev.extraLines.push(line);
+      // Times would make every title differ, so the follow-up is named without them.
+      var title = shiftBlockTitle_(block, true);
+      if (title != shiftBlockTitle_(prev, true)) addUnique_(prev.fields.anschluss, title);
+      shiftListFields.forEach(function (name) {
+        block.fields[name].forEach(function (value) {
+          addUnique_(prev.fields[name], value);
+        });
       });
     } else {
       result.push(block);
@@ -135,28 +121,120 @@ function consolidateShiftBlocks_(blocks) {
   return result;
 }
 
+/** Fields that collect several values; consolidated blocks keep each value once. */
+var shiftListFields = [
+  "bemerkung",
+  "tagesbemerkung",
+  "team",
+  "ablösung",
+  "übernahme",
+  "anschluss",
+  "hinweis"
+];
+
+function addUnique_(list, value) {
+  if (value && list.indexOf(value) == -1) list.push(value);
+}
+
 /**
- * Renders a shift block into a VEVENT. The description is composed of the full
- * shift name, "<type> · <duration>" (recomputed here so consolidated blocks
- * show their real total span) and any collected remark/team/relief lines.
+ * A duty as the templates see it. Own, provisional and colleague duties all pass
+ * through here; a block without start and end is an all-day duty.
+ *
+ * @param {Object} duty - code, arbeitsplatz, rolle, name, typ, person, bemerkung,
+ *   tagesbemerkung, hinweis, crew ({team, ablösung, übernahme}), start, end,
+ *   transparent and optionally uid, colleague, tentative, keepSeparate.
+ */
+function shiftBlock_(duty) {
+  var list = function (value) {
+    return (Array.isArray(value) ? value : [value]).filter(Boolean).map(String);
+  };
+  var crew = duty.crew || {};
+  return {
+    uid: duty.uid,
+    shortName: duty.code,
+    colleague: !!duty.colleague,
+    tentative: !!duty.tentative,
+    keepSeparate: !!duty.keepSeparate,
+    transparent: !!duty.transparent,
+    day: duty.day,
+    start: duty.start || null,
+    end: duty.end || null,
+    fields: {
+      code: String(duty.code || ""),
+      arbeitsplatz: String(duty.arbeitsplatz || ""),
+      rolle: String(duty.rolle || ""),
+      name: String(duty.name || ""),
+      typ: String(duty.typ || ""),
+      person: String(duty.person || ""),
+      bemerkung: list(duty.bemerkung),
+      tagesbemerkung: list(duty.tagesbemerkung),
+      team: list(crew.team),
+      ablösung: list(crew.ablösung),
+      übernahme: list(crew.übernahme),
+      anschluss: [],
+      hinweis: list(duty.hinweis)
+    }
+  };
+}
+
+function shiftTemplateValues_(block, timeless) {
+  var values = Object.assign({}, block.fields);
+  ["team", "ablösung", "übernahme", "anschluss"].forEach(function (name) {
+    values[name] = block.fields[name].join(", ");
+  });
+  ["bemerkung", "tagesbemerkung", "hinweis"].forEach(function (name) {
+    values[name] = block.fields[name].join("\n");
+  });
+  if (block.start && !timeless) {
+    var zone = rosterZone_();
+    values.beginn = Utilities.formatDate(block.start, zone, "HH:mm");
+    values.ende = Utilities.formatDate(block.end, zone, "HH:mm");
+    values.dauer = formatDuration_(block.start, block.end);
+  }
+  return values;
+}
+
+/** The title from the person's template; provisional duties always say so first. */
+function shiftBlockTitle_(block, timeless) {
+  var template = preference_(block.colleague ? "colleagueTitleTemplate" : "rosterTitleTemplate");
+  var title = renderTitleTemplate_(template, shiftTemplateValues_(block, timeless));
+  return (block.tentative ? "Vorläufig: " : "") + (title || block.fields.code);
+}
+
+function shiftBlockDescription_(block) {
+  return renderTemplate_(preference_("descriptionTemplate"), shiftTemplateValues_(block));
+}
+
+/**
+ * Renders a shift block into a VEVENT, with title and description from the templates.
+ * Times are taken only now, so consolidated blocks show their whole span.
  */
 function shiftBlockToICal_(block) {
+  var options = { transparent: block.transparent, keepSeparate: block.keepSeparate };
+  if (!block.start) {
+    var day = new Date(block.day + "T00:00:00Z");
+    return generateAllDayICalEntry_(
+      block.uid,
+      day,
+      new Date(day.getTime() + 86400000),
+      shiftBlockTitle_(block),
+      shiftBlockDescription_(block),
+      options
+    );
+  }
   var start = toICalDate_(block.start);
   var end = toICalDate_(block.end);
-  var descLines = [];
-  if (block.longName) descLines.push(block.longName);
-  var typeAndDuration = [block.shiftType, formatDuration_(block.start, block.end)]
-    .filter(Boolean)
-    .join(" · ");
-  if (typeAndDuration) descLines.push(typeAndDuration);
-  descLines = descLines.concat(block.extraLines);
   // A shift is identified by its code and start. The UID also contains the end, as it
   // always has in existing calendars, so the identity is remembered separately:
   // overtime moves the end and must change the existing event, not add a second one.
   var uid = block.uid || block.shortName + start + end;
   if (!block.uid) rosterShiftKeys.set(uid, block.shortName + start);
-  return generateICalEntry_(uid, start, end, block.summary, descLines.join("\n"), {
-    transparent: block.transparent,
-    keepSeparate: !!block.keepSeparate
-  });
+  return generateICalEntry_(
+    uid,
+    start,
+    end,
+    shiftBlockTitle_(block),
+    shiftBlockDescription_(block),
+    options
+  );
 }
