@@ -15,7 +15,7 @@ var templatePlaceholders = [
   ["beginn", "Beginn (Uhrzeit)", "08:00"],
   ["ende", "Ende (Uhrzeit)", "20:00"],
   ["dauer", "Dauer", "12h00"],
-  ["person", "Ausgewählte Person", "Alex Meyer"],
+  ["person", "Name der Person bei „Dienstplan einer anderen Person“", "Alex Meyer"],
   ["bemerkung", "Bemerkung zum Dienst", "Einweisung neuer Kollege"],
   ["team", "Teampartner", "Bea Müller"],
   ["ablösung", "Wer dich ablöst", "Chris Weber"],
