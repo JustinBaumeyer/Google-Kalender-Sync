@@ -132,28 +132,34 @@ function renderTemplateLine_(line, value) {
       if (part) items.push({ text: part, literal: true });
     });
   };
-  var pattern = /\[([^[\]]*)\]|\{([^{}\s]*)\}/g,
-    last = 0,
-    match;
-  while ((match = pattern.exec(line))) {
-    if (match.index > last) literal(line.slice(last, match.index));
-    if (match[2] !== undefined) {
-      var text = value(match[2]);
-      items.push({ text: text, gap: !text.trim() });
-    } else if (!templateNames_(match[1]).length) {
-      items.push({ text: match[0], literal: true }); // Brackets without placeholders are text.
-    } else if (
-      templateNames_(match[1]).some(function (name) {
-        return value(name).trim();
-      })
-    ) {
-      items.push({ text: renderTemplateLine_(match[1], value) });
-    } else {
-      items.push({ text: "", gap: true });
+  // A bracketed part that stays joins the line's own items, so its separators are
+  // weighed against the whole line: "{code}[ · {team} / {ablösung}]" without a team
+  // reads "IT · Bea", not "ITBea".
+  var tokens = function (text, brackets) {
+    var pattern = brackets ? /\[([^[\]]*)\]|\{([^{}\s]*)\}/g : /()\{([^{}\s]*)\}/g,
+      last = 0,
+      match;
+    while ((match = pattern.exec(text))) {
+      if (match.index > last) literal(text.slice(last, match.index));
+      if (match[2] !== undefined) {
+        var filled = value(match[2]);
+        items.push({ text: filled, gap: !filled.trim() });
+      } else if (!templateNames_(match[1]).length) {
+        items.push({ text: match[0], literal: true }); // Brackets without placeholders are text.
+      } else if (
+        templateNames_(match[1]).some(function (name) {
+          return value(name).trim();
+        })
+      ) {
+        tokens(match[1], false);
+      } else {
+        items.push({ text: "", gap: true });
+      }
+      last = pattern.lastIndex;
     }
-    last = pattern.lastIndex;
-  }
-  if (last < line.length) literal(line.slice(last));
+    if (last < text.length) literal(text.slice(last));
+  };
+  tokens(line, true);
   var separator = function (item) {
     return item.literal && templateSeparatorPattern.test(item.text);
   };

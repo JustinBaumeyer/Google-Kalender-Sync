@@ -48,6 +48,9 @@ test('separators next to an empty value go with it; text with words and separato
   assert.equal(render('Kopf · {team}',{}),'Kopf');
   assert.equal(render('[Team: {team}] | [Ablösung: {ablösung}]',{ablösung:'Bea'}),'Ablösung: Bea');
   assert.equal(render('[{team} / {ablösung}]',{team:'Al'}),'Al');
+  assert.equal(render('{code}[ · {team} / {ablösung}]',{code:'IT',ablösung:'Bea'}),'IT · Bea','a kept part keeps the separator to the rest of the line');
+  assert.equal(render('{code}[ · {team} / {ablösung}]',{code:'IT',team:'Al',ablösung:'Bea'}),'IT · Al / Bea');
+  assert.equal(render('{code}[ · {team} / {ablösung}]',{code:'IT'}),'IT');
   assert.equal(render('{beginn}–{ende} · {name}',{name:'ITW'}),'ITW');
   assert.equal(render('{beginn}–{ende} · {name}',{beginn:'08:00',ende:'20:00',name:'ITW'}),'08:00–20:00 · ITW');
   assert.equal(render('08:00 - 20:00\nA, B · {team}',{}),'08:00 - 20:00\nA, B');
