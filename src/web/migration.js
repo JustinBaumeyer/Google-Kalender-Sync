@@ -32,7 +32,7 @@ function importLegacyCopy(input) {
     throw new Error("Der Umzugscode ist abgelaufen. Bitte in der bisherigen Kopie neu erstellen.");
   if (payload.oldSyncPaused !== true)
     throw new Error("Bitte zuerst die Synchronisierung in der bisherigen Kopie pausieren.");
-  var settings = decodePreferences_(JSON.stringify(payload.settings));
+  var settings = upgradeSavedPreferences_(decodePreferences_(JSON.stringify(payload.settings)));
   var serialized = validatePreferences_(settings);
   if (String(payload.rosterUserId || "") && !/^\d+$/.test(String(payload.rosterUserId)))
     throw new Error("Im Umzugscode fehlt eine gültige Mitarbeiter-ID.");

@@ -236,3 +236,13 @@ test('newly created calendars join only the current lookup and are never created
   assert.equal(c.setupTargetCalendar_('Neu').id,'renamed');
   assert.equal(lists,2);
 });
+
+test('an exported copy saved with a retired placeholder still imports, without that placeholder',()=>{
+  const {code}=exportedCopy();const payload=JSON.parse(Buffer.from(code.slice(8),'base64url').toString());
+  // A private copy of version 33 exports its saved default description as it is.
+  payload.settings.descriptionTemplate='{name}\n{typ}[ · {dauer}]\n{bemerkung}\n{tagesbemerkung}\n[Anschluss: {anschluss}]\n{hinweis}';
+  const app=shared(),c=load(app,alice);
+  const result=c.importLegacyCopy({code:'DPSYNC1.'+Buffer.from(JSON.stringify(payload)).toString('base64url')});
+  assert.equal(result.settings.descriptionTemplate,'{name}\n{typ}[ · {dauer}]\n{bemerkung}\n[Anschluss: {anschluss}]\n{hinweis}');
+  assert.equal(JSON.parse(app.users.get(alice).get('preferences')).descriptionTemplate.includes('tagesbemerkung'),false);
+});
