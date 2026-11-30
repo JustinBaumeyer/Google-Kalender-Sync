@@ -26,6 +26,9 @@ nicht für Abwesenheiten, Einsatzwünsche oder Kalender-Abos.
   `{ablösung}`, `{übernahme}`, `{anschluss}` und `{hinweis}`.
 - Ein Teil in eckigen Klammern entfällt, wenn alle Platzhalter darin leer sind:
   `[Team: {team}]` verschwindet ohne Teampartner. Eckige Klammern ohne Platzhalter bleiben Text.
+- Trennzeichen wie `·`, `|`, `–`, `/` oder `,` neben einem leeren Platzhalter entfallen mit ihm:
+  `{team} · {ablösung}` ergibt ohne Team nur die Ablösung, `{a} · {b} · {c}` ohne b „A · C“.
+  Zwischen zwei Werten bleibt genau ein Trennzeichen; Text mit Wörtern bleibt immer stehen.
 - Eine Zeile, die durch ihre Platzhalter leer bleibt, entfällt. Selbst geschriebene Leerzeilen bleiben.
 - Unbekannte Platzhalter werden beim Speichern abgelehnt. Die Vorschau zeigt das Ergebnis mit
   Beispielwerten, **Standard wiederherstellen** setzt die ursprünglichen Vorlagen wieder ein.

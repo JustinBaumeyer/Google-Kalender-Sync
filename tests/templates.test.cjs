@@ -38,6 +38,22 @@ test('placeholders, optional parts and empty lines follow the documented rules',
   assert.deepEqual(Array.from(c.unknownTemplatePlaceholders_('{code} {fahrzeug} {fahrzeug} {}')),['fahrzeug','']);
 });
 
+test('separators next to an empty value go with it; text with words and separators between values stay',()=>{
+  const {c}=setup();
+  const render=(template,values)=>c.renderTemplate_(template,values);
+  assert.equal(render('{team} · {ablösung}',{ablösung:'Bea'}),'Bea');
+  assert.equal(render('{team} · {ablösung}',{team:'Al'}),'Al');
+  assert.equal(render('Kopf\n{team} | {ablösung}',{}),'Kopf','a line of separators only disappears');
+  assert.equal(render('{code} · {team} · {typ}',{code:'IT',typ:'Tag'}),'IT · Tag');
+  assert.equal(render('Kopf · {team}',{}),'Kopf');
+  assert.equal(render('[Team: {team}] | [Ablösung: {ablösung}]',{ablösung:'Bea'}),'Ablösung: Bea');
+  assert.equal(render('[{team} / {ablösung}]',{team:'Al'}),'Al');
+  assert.equal(render('{beginn}–{ende} · {name}',{name:'ITW'}),'ITW');
+  assert.equal(render('{beginn}–{ende} · {name}',{beginn:'08:00',ende:'20:00',name:'ITW'}),'08:00–20:00 · ITW');
+  assert.equal(render('08:00 - 20:00\nA, B · {team}',{}),'08:00 - 20:00\nA, B');
+  assert.equal(c.renderTitleTemplate_('{code} · {person} · {typ}',{code:'IT',typ:'Tag'}),'IT · Tag');
+});
+
 test('settings saved with the former crew switches keep exactly the text they showed',()=>{
   const event=context({addTeamPartner:true,addRelief:true}).own();
   assert.equal(event.summary,'IT | ITW (NotSan)');
