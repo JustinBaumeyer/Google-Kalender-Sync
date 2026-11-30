@@ -38,6 +38,39 @@ test('placeholders, optional parts and empty lines follow the documented rules',
   assert.deepEqual(Array.from(c.unknownTemplatePlaceholders_('{code} {fahrzeug} {fahrzeug} {}')),['fahrzeug','']);
 });
 
+test('separators next to an empty value go with it; text with words and separators between values stay',()=>{
+  const {c}=setup();
+  const render=(template,values)=>c.renderTemplate_(template,values);
+  assert.equal(render('{team} · {ablösung}',{ablösung:'Bea'}),'Bea');
+  assert.equal(render('{team} · {ablösung}',{team:'Al'}),'Al');
+  assert.equal(render('Kopf\n{team} | {ablösung}',{}),'Kopf','a line of separators only disappears');
+  assert.equal(render('{code} · {team} · {typ}',{code:'IT',typ:'Tag'}),'IT · Tag');
+  assert.equal(render('Kopf · {team}',{}),'Kopf');
+  assert.equal(render('[Team: {team}] | [Ablösung: {ablösung}]',{ablösung:'Bea'}),'Ablösung: Bea');
+  assert.equal(render('[{team} / {ablösung}]',{team:'Al'}),'Al');
+  assert.equal(render('{code}[ · {team} / {ablösung}]',{code:'IT',ablösung:'Bea'}),'IT · Bea','a kept part keeps the separator to the rest of the line');
+  assert.equal(render('{code}[ · {team} / {ablösung}]',{code:'IT',team:'Al',ablösung:'Bea'}),'IT · Al / Bea');
+  assert.equal(render('{code}[ · {team} / {ablösung}]',{code:'IT'}),'IT');
+  assert.equal(render('{beginn}–{ende} · {name}',{name:'ITW'}),'ITW');
+  assert.equal(render('{beginn}–{ende} · {name}',{beginn:'08:00',ende:'20:00',name:'ITW'}),'08:00–20:00 · ITW');
+  assert.equal(render('08:00 - 20:00\nA, B · {team}',{}),'08:00 - 20:00\nA, B');
+  assert.equal(c.renderTitleTemplate_('{code} · {person} · {typ}',{code:'IT',typ:'Tag'}),'IT · Tag');
+});
+
+test('divider lines go with the empty parts next to them and stay between parts that remain',()=>{
+  const {c}=setup();
+  const render=(template,values)=>c.renderTemplate_(template,values);
+  const template='{name}\n-----\n{bemerkung}\n-----\n[Team: {team}]';
+  assert.equal(render(template,{name:'ITW',bemerkung:'Notiz',team:'Bea'}),'ITW\n-----\nNotiz\n-----\nTeam: Bea');
+  assert.equal(render(template,{name:'ITW',team:'Bea'}),'ITW\n-----\nTeam: Bea','two dividers around an empty part become one');
+  assert.equal(render(template,{name:'ITW',bemerkung:'Notiz'}),'ITW\n-----\nNotiz','a divider before an empty end goes');
+  assert.equal(render(template,{name:'ITW'}),'ITW');
+  assert.equal(render('{bemerkung}\n=====\n{name}',{name:'ITW'}),'ITW','a divider before an empty start goes');
+  assert.equal(render('{name}\n\n{bemerkung}\n\n{typ}',{name:'ITW',typ:'Tag'}),'ITW\n\nTag','empty lines count as dividers');
+  assert.equal(render('Kopf\n\n-----\n\nFuß',{}),'Kopf\n\n-----\n\nFuß','written layout without empty parts stays');
+  assert.equal(render('{name}\n\n-----\n\n{bemerkung}\n\n-----\n\n{typ}',{name:'ITW',typ:'Tag'}),'ITW\n\n-----\n\nTag');
+});
+
 test('settings saved with the former crew switches keep exactly the text they showed',()=>{
   const event=context({addTeamPartner:true,addRelief:true}).own();
   assert.equal(event.summary,'IT | ITW (NotSan)');

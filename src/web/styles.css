@@ -884,6 +884,12 @@ details[open] > summary {
 textarea + button {
   margin-top: 0.75rem;
 }
+.sources-panel > summary {
+  padding: 0.6rem 0;
+}
+.sources-panel[open] > summary {
+  margin-bottom: 0.4rem;
+}
 .team-roster-picker,
 .grid > label.wide {
   grid-column: 1 / -1;

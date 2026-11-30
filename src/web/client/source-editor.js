@@ -53,6 +53,8 @@ function addSource(raw) {
     options.unshift([raw[3], raw[1] + " (gespeicherter Kalender)"]);
   const target = field(grid, "Zielkalender", select(options, selectedId));
   const newName = field(grid, "Name des neuen Kalenders", input("text", raw[1]));
+  target.dataset.calendarTarget = "";
+  newName.dataset.calendarName = "";
   const targetVisibility = () => {
     newName.parentElement.hidden = target.value !== "__new";
   };
@@ -201,12 +203,45 @@ function addRule(raw = "") {
     return Object.keys(result).length === 1 && result.title !== undefined ? result.title : result;
   });
 }
+/** "3 Quellen → Dienstplan, Privat": what the closed source list holds. */
+function updateSourcesSummary() {
+  const rows = Array.from(sourceReaders.keys()),
+    targets = Array.from(
+      new Set(
+        rows
+          .map((row) => {
+            const target = row.querySelector("[data-calendar-target]");
+            if (!target) return "";
+            if (target.value === "__new")
+              return row.querySelector("[data-calendar-name]").value.trim();
+            const choice = calendarChoices.find((cal) => cal.id === target.value);
+            if (choice) return choice.name;
+            // A saved calendar this account no longer lists keeps its saved name.
+            const option = target.selectedOptions[0];
+            return option ? option.textContent.replace(/ \(gespeicherter Kalender\)$/, "") : "";
+          })
+          .filter(Boolean)
+      )
+    );
+  $("sourcesSummary").textContent = rows.length
+    ? (rows.length === 1 ? "1 Quelle" : rows.length + " Quellen") +
+      (targets.length ? " → " + targets.join(", ") : "")
+    : "Noch keine Quelle";
+}
 function renderLists() {
   sourceReaders.clear();
   ruleReaders.clear();
   $("sources").replaceChildren();
   $("rules").replaceChildren();
   current.settings.sourceCalendars.forEach(addSource);
+  // Closed by default; open while there is nothing in it or a calendar still has to be
+  // chosen. Once the person opened or closed it, a re-render keeps their choice.
+  const panel = $("sourcesPanel");
+  if (!panel.dataset.ready || !current.settings.sourceCalendars.length) {
+    panel.open = !current.settings.sourceCalendars.length || !!current.needsCalendarSelection;
+    panel.dataset.ready = "true";
+  }
+  updateSourcesSummary();
   current.settings.ignoreEvents.forEach(addRule);
   const codes = input("text", current.settings.rosterIgnoreList.join(", "));
   codes.dataset.preference = "rosterIgnoreList";
