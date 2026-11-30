@@ -59,8 +59,11 @@
         >Wähle für jede Quelle einen vorhandenen Kalender oder lege einen neuen an. Für eine andere
         Person wähle „Dienstplan einer anderen Person“ und suche ihren Namen.</p
       >
-      <div id="sources"></div>
-      <button type="button" id="addSource" class="secondary">Quelle hinzufügen</button>
+      <details id="sourcesPanel" class="sources-panel"
+        ><summary id="sourcesSummary">Quellen</summary>
+        <div id="sources"></div>
+        <button type="button" id="addSource" class="secondary">Quelle hinzufügen</button>
+      </details>
     </section>
     <section id="sectionSchedule">
       <h2>Synchronisierung</h2>
@@ -78,8 +81,9 @@
         Personen. Ein Platzhalter wie <code>{team}</code> setzt einen Wert ein. Ein Teil in eckigen
         Klammern wie <code>[Team: {team}]</code> entfällt, wenn seine Platzhalter leer sind, ebenso
         eine Zeile, die dadurch leer bleibt. Trennzeichen wie <code>·</code> oder
-        <code>|</code> neben einem leeren Platzhalter entfallen mit ihm. Vorläufige Dienste beginnen
-        immer mit „Vorläufig:“.</p
+        <code>|</code> neben einem leeren Platzhalter entfallen mit ihm, ebenso Trennlinien wie
+        <code>-----</code> neben einem entfallenen Teil. Vorläufige Dienste beginnen immer mit
+        „Vorläufig:“.</p
       >
       <p class="muted"
         >Teampartner (<code>{team}</code>), Ablösung (<code>{ablösung}</code>: wer beginnt, wenn

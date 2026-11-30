@@ -48,6 +48,9 @@ $("preferences").addEventListener("submit", (event) => {
   event.preventDefault();
   action("saveAppSettings", "Einstellungen gespeichert.");
 });
+// The closed source list names its sources and calendars, also while they are edited.
+["input", "change"].forEach((type) => $("sources").addEventListener(type, updateSourcesSummary));
+new MutationObserver(updateSourcesSummary).observe($("sources"), { childList: true });
 $("addSource").onclick = () => {
   addSource(["", ""]);
   setDirty();
@@ -82,6 +85,7 @@ $("sectionNav").onclick = (event) => {
   if (!target) return;
   const section = $(target.dataset.section);
   if (section.tagName === "DETAILS") section.open = true;
+  if (section.id === "sectionSources") $("sourcesPanel").open = true;
   section.scrollIntoView({
     behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     block: "start"

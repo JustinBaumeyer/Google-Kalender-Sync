@@ -29,7 +29,10 @@ nicht für Abwesenheiten, Einsatzwünsche oder Kalender-Abos.
 - Trennzeichen wie `·`, `|`, `–`, `/` oder `,` neben einem leeren Platzhalter entfallen mit ihm:
   `{team} · {ablösung}` ergibt ohne Team nur die Ablösung, `{a} · {b} · {c}` ohne b „A · C“.
   Zwischen zwei Werten bleibt genau ein Trennzeichen; Text mit Wörtern bleibt immer stehen.
-- Eine Zeile, die durch ihre Platzhalter leer bleibt, entfällt. Selbst geschriebene Leerzeilen bleiben.
+- Eine Zeile, die durch ihre Platzhalter leer bleibt, entfällt.
+- Trennlinien wie `-----`, `=====` oder Leerzeilen neben einem entfallenen Teil entfallen mit ihm:
+  am Anfang oder Ende ganz, zwischen zwei verbleibenden Teilen bleibt eine. Zwischen zwei
+  gefüllten Teilen bleiben sie wie geschrieben.
 - Unbekannte Platzhalter werden beim Speichern abgelehnt. Die Vorschau zeigt das Ergebnis mit
   Beispielwerten, **Standard wiederherstellen** setzt die ursprünglichen Vorlagen wieder ein.
 - Vorläufige Dienste beginnen immer mit „Vorläufig:“. Ergibt ein Titel nichts, steht das Dienstkürzel da.

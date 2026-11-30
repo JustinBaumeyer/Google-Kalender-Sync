@@ -54,6 +54,20 @@ test('separators next to an empty value go with it; text with words and separato
   assert.equal(c.renderTitleTemplate_('{code} · {person} · {typ}',{code:'IT',typ:'Tag'}),'IT · Tag');
 });
 
+test('divider lines go with the empty parts next to them and stay between parts that remain',()=>{
+  const {c}=setup();
+  const render=(template,values)=>c.renderTemplate_(template,values);
+  const template='{name}\n-----\n{bemerkung}\n-----\n[Team: {team}]';
+  assert.equal(render(template,{name:'ITW',bemerkung:'Notiz',team:'Bea'}),'ITW\n-----\nNotiz\n-----\nTeam: Bea');
+  assert.equal(render(template,{name:'ITW',team:'Bea'}),'ITW\n-----\nTeam: Bea','two dividers around an empty part become one');
+  assert.equal(render(template,{name:'ITW',bemerkung:'Notiz'}),'ITW\n-----\nNotiz','a divider before an empty end goes');
+  assert.equal(render(template,{name:'ITW'}),'ITW');
+  assert.equal(render('{bemerkung}\n=====\n{name}',{name:'ITW'}),'ITW','a divider before an empty start goes');
+  assert.equal(render('{name}\n\n{bemerkung}\n\n{typ}',{name:'ITW',typ:'Tag'}),'ITW\n\nTag','empty lines count as dividers');
+  assert.equal(render('Kopf\n\n-----\n\nFuß',{}),'Kopf\n\n-----\n\nFuß','written layout without empty parts stays');
+  assert.equal(render('{name}\n\n-----\n\n{bemerkung}\n\n-----\n\n{typ}',{name:'ITW',typ:'Tag'}),'ITW\n\n-----\n\nTag');
+});
+
 test('settings saved with the former crew switches keep exactly the text they showed',()=>{
   const event=context({addTeamPartner:true,addRelief:true}).own();
   assert.equal(event.summary,'IT | ITW (NotSan)');

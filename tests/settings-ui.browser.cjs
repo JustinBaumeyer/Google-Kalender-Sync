@@ -55,6 +55,8 @@ async function open(settings={}, viewport={width:1120,height:950}, syncDelay=0,e
   await page.setContent(fs.readFileSync(path.join(__dirname,'../Index.html'),'utf8'));
   await page.locator('#overview').waitFor({state:'visible'});
   await page.locator('#editSettings').click();
+  // The source list starts closed; the tests below work inside it, as a person would after opening it.
+  if(!(await page.locator('#sourcesPanel').evaluate(node=>node.open)))await page.locator('#sourcesSummary').click();
   return {page,app,server,calls,errors,actualRunSync,releaseSync:()=>releaseSync()};
 }
 
@@ -1023,6 +1025,27 @@ test('the template editor previews live, inserts placeholders, refuses typos and
     assert.equal(saved.descriptionTemplate,'[Ich löse ab: {übernahme}]');
     await page.getByRole('button',{name:'Standard wiederherstellen',exact:true}).click();
     assert.equal(await preview.locator('strong').textContent(),'IT | ITW (Notfallsanitäter)');
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
+});
+
+test('the source list starts closed, names its sources and calendars, and opens where needed',async()=>{
+  const app=shared(),server=load(app,alice);
+  app.calendars.get(alice).push({id:'cal-privat',summary:'Privat',timeZone:'Europe/Berlin',accessRole:'owner'});
+  server.saveAppSettings({settings:{sourceCalendars:[['ROSTER','Dienstplan',5,'calendar-'+alice],['https://example.com/a.ics','Privat',9,'cal-privat'],['https://example.com/b.ics','Privat',9,'cal-privat']]},rosterUserId:'123',rosterUserToken:'saved-token'});
+  const page=await browser.newPage({viewport:{width:1120,height:950},locale:'de-DE'});const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.exposeFunction('serverCall',async({method,argument})=>JSON.parse(JSON.stringify(argument===undefined?await server[method]():await server[method](argument))??null));
+  await page.evaluate(()=>{function runner(s,e){return new Proxy({},{get:(_,k)=>k==='withSuccessHandler'?c=>runner(c,e):k==='withFailureHandler'?c=>runner(s,c):a=>window.serverCall({method:k,argument:a}).then(s,e)});}window.google={script:{run:runner()}};});
+  try {
+    await page.setContent(fs.readFileSync(path.join(__dirname,'../Index.html'),'utf8'));
+    await page.locator('#overview').waitFor({state:'visible'});await page.locator('#editSettings').click();
+    assert.equal(await page.locator('#sourcesPanel').evaluate(node=>node.open),false);
+    assert.equal(await page.locator('[data-source-row]').first().isVisible(),false);
+    assert.match(await page.locator('#sourcesSummary').textContent(),/^3 Quellen → .*Privat$/);
+    await page.locator('#sectionNav [data-section="sectionSources"]').click();
+    assert.equal(await page.locator('#sourcesPanel').evaluate(node=>node.open),true,'the jump button opens it');
+    await page.getByRole('button',{name:'Quelle hinzufügen',exact:true}).click();
+    assert.match(await page.locator('#sourcesSummary').textContent(),/^4 Quellen/);
     assert.deepEqual(errors,[]);
   } finally {await page.close();}
 });

@@ -187,19 +187,54 @@ function renderTemplateLine_(line, value) {
   return out.join("");
 }
 
+/** A written line that only divides: "-----", "=====", "· · ·" or an empty line. */
+var templateDividerPattern = /^[\s\-–—_=*~·•|#+.]*$/;
+
+/**
+ * The lines with their values filled in. A line that its empty placeholders leave
+ * blank goes, and so do dividers next to it: at the start or end of the text, and all
+ * but one of those between two remaining parts. Dividers between parts that both
+ * stay are kept as written.
+ */
 function renderTemplate_(template, values) {
   var value = function (name) {
     var text = values[name];
     return text == null ? "" : String(text);
   };
-  var lines = [];
-  String(template)
+  var items = String(template)
     .split("\n")
-    .forEach(function (line) {
-      var text = renderTemplateLine_(line, value);
-      if (templateNames_(line).length && !text.trim()) return;
-      lines.push(text.replace(/\s+$/, ""));
+    .map(function (line) {
+      var dynamic = templateNames_(line).length > 0,
+        text = renderTemplateLine_(line, value).replace(/\s+$/, "");
+      if (dynamic && !text.trim()) return { gap: true };
+      return { text: text, divider: !dynamic && templateDividerPattern.test(text) };
     });
+  var lines = [];
+  for (var i = 0; i < items.length;) {
+    if (!items[i].gap && !items[i].divider) {
+      lines.push(items[i++].text);
+      continue;
+    }
+    var j = i;
+    while (j < items.length && (items[j].gap || items[j].divider)) j++;
+    var run = items.slice(i, j),
+      first = run.findIndex(function (item) {
+        return item.gap;
+      });
+    if (first == -1) {
+      run.forEach(function (item) {
+        lines.push(item.text);
+      });
+    } else if (i > 0 && j < items.length) {
+      // Keep the dividers written before the first gap, or else those after the last.
+      var last = run.length - 1;
+      while (!run[last].gap) last--;
+      (first > 0 ? run.slice(0, first) : run.slice(last + 1)).forEach(function (item) {
+        lines.push(item.text);
+      });
+    }
+    i = j;
+  }
   return lines.join("\n");
 }
 
