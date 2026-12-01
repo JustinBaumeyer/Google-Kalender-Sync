@@ -25,7 +25,7 @@ function run(options={}){
     {id:456,name:'Meyer, Alex',days:[day('2026-12-05T00:00:00+01:00','IT')]},
     {id:789,name:'Müller, Bea',days:[day('2026-12-05T00:00:00+01:00','IN')]}
   ]),335:roster([])};
-  const env=setup({settings:{addRosterToCal:true,addAbsences:false,addTentativeRoster:true,...options.settings},groups,response:options.response});
+  const env=setup({settings:{addRosterToCal:true,addAbsences:false,addTentativeRoster:true,...options.settings},groups,response:options.response,now:options.now});
   const {c}=env;env.app.logs=[];c.loadUserPreferences_();
   const teamFetch=c.UrlFetchApp.fetch;
   c.UrlFetchApp.fetch=(url,request)=>url.endsWith('rosters/preload')
@@ -89,4 +89,38 @@ test('an incomplete team view stops the own roster instead of deleting provision
   // When every month is published, the team view only adds notes and may be incomplete.
   const own=['2026-11','2026-12','2027-01'].map(month=>({shortName:'IT',from:month+'-10T07:00:00.000Z',to:month+'-10T19:00:00.000Z'}));
   assert.equal(run({own,response,settings:{addTeamPartner:true}}).feed().length,3);
+});
+
+test('a duty counts once when the own row is in several planning groups',()=>{
+  const row=()=>({id:123,name:'User, Own',days:[day('2026-12-05T00:00:00+01:00','IT'),day('2026-12-07T00:00:00+01:00','FX')]});
+  for(const consolidateEvents of [true,false]){
+    const result=run({groups:{29:team([row()]),335:team([row()])},settings:{consolidateEvents}}).feed();
+    assert.deepEqual(result.map(event=>event.summary).sort(),['IT | ITW','Vorläufig: FX | Fortbildung','Vorläufig: IT | ITW (Tagdienst)']);
+    assert.equal(new Set(result.map(event=>event.uid)).size,3);
+  }
+});
+
+test('provisional events leave the calendar once the month is published, also those already past',()=>{
+  const own=[{shortName:'IT',from:'2026-11-20T07:00:00.000Z',to:'2026-11-20T19:00:00.000Z'}];
+  const groups={29:team([{id:123,name:'User, Own',days:[day('2026-12-03T00:00:00+01:00','IT'),day('2026-12-04T00:00:00+01:00','FX'),day('2026-12-20T00:00:00+01:00','IT')]}]),335:roster([])};
+  const env=run({own,groups,now:'2026-12-01T09:00:00Z'});
+  const {c,app,target}=env,stored=[];
+  c.saveAppSettings({settings:{...c.readUserPreferences_(),sourceCalendars:[['ROSTER','Dienstplan',5,target]]},rosterUserId:'123',rosterUserToken:'saved-token'});
+  c.loadUserPreferences_();
+  c.Calendar.Events={
+    list:()=>({items:stored.slice()}),
+    insert:event=>{const saved={...JSON.parse(JSON.stringify(event)),id:'event-'+(stored.length+1)+'-'+Math.round(app.clock.now/1000)};stored.push(saved);return saved;},
+    update:(event,calendar,id)=>{const index=stored.findIndex(item=>item.id==id);stored[index]={...JSON.parse(JSON.stringify(event)),id};return stored[index];},
+    remove:(calendar,id)=>{stored.splice(stored.findIndex(item=>item.id==id),1);}
+  };
+  c.runSync_();
+  const titles=()=>stored.map(event=>event.summary).sort();
+  assert.deepEqual(titles(),['IT | ITW','Vorläufig: FX | Fortbildung','Vorläufig: IT | ITW (Tagdienst)','Vorläufig: IT | ITW (Tagdienst)']);
+  assert.ok(stored.every(event=>(event.extendedProperties.private.tentative=='true')==event.summary.startsWith('Vorläufig')));
+  // Published on 7 December: the real duties differ from the plan times, and two are already over.
+  app.clock.now=Date.parse('2026-12-07T09:00:00Z');
+  own.push({shortName:'IT',from:'2026-12-03T06:30:00.000Z',to:'2026-12-03T18:30:00.000Z'},{shortName:'FX',from:'2026-12-04T08:00:00.000Z',to:'2026-12-04T15:00:00.000Z'},{shortName:'IT',from:'2026-12-20T07:00:00.000Z',to:'2026-12-20T19:00:00.000Z'});
+  c.runSync_();
+  assert.equal(stored.some(event=>event.summary.startsWith('Vorläufig')),false,titles().join(' / '));
+  assert.ok(stored.some(event=>event.summary=='IT | ITW'&&event.start.dateTime.startsWith('2026-12-20')&&!event.extendedProperties.private.tentative),'the duty with unchanged times keeps its event without the mark');
 });

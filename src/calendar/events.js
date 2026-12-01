@@ -176,6 +176,10 @@ function createEvent_(event, calendarTz) {
     }
   };
 
+  // Provisional duties are removed once the roster no longer lists them, also in the past.
+  if (String(event.getFirstPropertyValue("x-dpsync-tentative")).toLowerCase() == "true")
+    newEvent.extendedProperties.private.tentative = "true";
+
   if (event.hasProperty("recurrence-id")) {
     newEvent.recurringEventId = event.getFirstPropertyValue("recurrence-id").toString();
     newEvent.extendedProperties.private["rec-id"] =

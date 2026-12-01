@@ -56,6 +56,7 @@
       "src/web/client/colleagues.js",
       "src/web/client/source-editor.js",
       "src/web/client/settings.js",
+      "src/web/client/template-editor.js",
       "src/web/client/dashboard.js",
       "src/web/client/actions.js",
       "src/web/client/panels.js",

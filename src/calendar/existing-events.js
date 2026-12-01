@@ -136,7 +136,11 @@ function processEventCleanup_() {
     } else if (
       !feedIds.has(currentID) && // Event is no longer in source
       calendarEvents[i].recurringEventId == null && // And it's not a recurring event
-      (removePastEventsFromCalendar || !isPast || currentShifts.has(storedShiftKey_(currentID)))
+      (removePastEventsFromCalendar ||
+        !isPast ||
+        currentShifts.has(storedShiftKey_(currentID)) ||
+        // A provisional duty is no record of the past: once published, the real one replaces it.
+        ((calendarEvents[i].extendedProperties || {}).private || {}).tentative == "true")
     ) {
       removeManagedEvent_(calendarEvents[i].id);
     }

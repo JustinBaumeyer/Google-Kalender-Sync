@@ -33,6 +33,15 @@ function consolidateGapMillis_() {
  * @return {Array.ICALComponent} Events with merged-away duplicates removed
  */
 function consolidateVevents_(vevents) {
+  // The marker only steers this step. It is taken off so that it never becomes part of
+  // what an event is compared by, whether consolidation is switched on or not.
+  var separate = new Set();
+  vevents.forEach(function (comp) {
+    if (String(comp.getFirstPropertyValue("x-dpsync-keep-separate")).toLowerCase() != "true")
+      return;
+    separate.add(comp);
+    comp.removeAllProperties("x-dpsync-keep-separate");
+  });
   if (!consolidationEnabled_()) return vevents;
 
   var result = [];
@@ -41,7 +50,7 @@ function consolidateVevents_(vevents) {
     // Only plain single events are consolidated; recurring events, their
     // exceptions, explicitly separate duty cells and incomplete events pass through untouched.
     var mergeable =
-      String(comp.getFirstPropertyValue("x-dpsync-keep-separate")).toLowerCase() != "true" &&
+      !separate.has(comp) &&
       !comp.hasProperty("rrule") &&
       !comp.hasProperty("rdate") &&
       !comp.hasProperty("exdate") &&

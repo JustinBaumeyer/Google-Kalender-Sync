@@ -49,8 +49,12 @@ $("preferences").addEventListener("submit", (event) => {
   action("saveAppSettings", "Einstellungen gespeichert.");
 });
 // The closed source list names its sources and calendars, also while they are edited.
-["input", "change"].forEach((type) => $("sources").addEventListener(type, updateSourcesSummary));
-new MutationObserver(updateSourcesSummary).observe($("sources"), { childList: true });
+const sourcesChanged = () => {
+  updateSourcesSummary();
+  updateRosterVisibility();
+};
+["input", "change"].forEach((type) => $("sources").addEventListener(type, sourcesChanged));
+new MutationObserver(sourcesChanged).observe($("sources"), { childList: true });
 $("addSource").onclick = () => {
   addSource(["", ""]);
   setDirty();
@@ -91,6 +95,27 @@ $("sectionNav").onclick = (event) => {
     block: "start"
   });
 };
+// The navigation marks the section being read.
+if ("IntersectionObserver" in window) {
+  const visible = new Set();
+  const spy = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => visible[entry.isIntersecting ? "add" : "delete"](entry.target.id));
+      const buttons = Array.from($("sectionNav").querySelectorAll("[data-section]"));
+      const current = buttons.find((button) => visible.has(button.dataset.section));
+      buttons.forEach((button) =>
+        button === current
+          ? button.setAttribute("aria-current", "true")
+          : button.removeAttribute("aria-current")
+      );
+    },
+    // A band below the sticky navigation: the section crossing it is the current one.
+    { rootMargin: "-15% 0px -70% 0px" }
+  );
+  $("sectionNav")
+    .querySelectorAll("[data-section]")
+    .forEach((button) => spy.observe($(button.dataset.section)));
+}
 // Relative times ("vor 10 Minuten") age while the page stays open.
 setInterval(() => {
   if (dashboardState && !document.hidden) renderStatus(dashboardState);

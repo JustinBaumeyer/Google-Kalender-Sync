@@ -202,9 +202,14 @@ function unpublishedRosterMonths_(ownMonths, requestedMonths) {
  * with the same code and times keeps its calendar event, any other is removed.
  */
 function tentativeRosterDuties_(rosters, request, months, teamIndex) {
-  var result = { blocks: [], allDay: [] };
+  var result = { blocks: [], allDay: [] },
+    seen = new Set();
   forEachTeamDuty_(rosters, String(rosterUserId), request, function (duty) {
     if (months.indexOf(duty.date.slice(0, 7)) == -1) return;
+    // The own row can appear in several planning groups; each duty counts once.
+    var key = duty.date + "|" + duty.code;
+    if (seen.has(key)) return;
+    seen.add(key);
     var block = teamDutyBlock_(duty, rosterUserId, teamIndex, {
       tentative: true,
       hinweis:

@@ -213,7 +213,11 @@ function teamCrewWanted_(name) {
   var used = function (placeholder) {
     return ["rosterTitleTemplate", "colleagueTitleTemplate", "descriptionTemplate"].some(
       function (setting) {
-        return String(preference_(setting)).indexOf("{" + placeholder + "}") != -1;
+        return templateUsesPlaceholder_(
+          String(preference_(setting)),
+          placeholder,
+          setting == "descriptionTemplate"
+        );
       }
     );
   };

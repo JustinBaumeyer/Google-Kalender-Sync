@@ -11,8 +11,7 @@ function render(state) {
     "advancedSettings",
     "templateSettings",
     "templateChips",
-    "templateCrewLines",
-    "templatePreview",
+    "templateSyntax",
     "shiftCodes"
   ].forEach((id) => $(id).replaceChildren());
   $("account").textContent = state.email;
@@ -207,6 +206,8 @@ function renderDashboard(state) {
   renderSetupGuide(state);
   $("dashboardEnable").hidden = state.enabled;
   $("dashboardPause").hidden = !state.enabled;
+  $("enable").hidden = state.enabled;
+  $("stop").hidden = !state.enabled;
   $("updateNotice").hidden = !state.availableVersion;
   $("updateTitle").textContent = "Version " + state.availableVersion + " ist verfügbar";
   $("updateText").textContent =
@@ -222,23 +223,28 @@ function renderDashboard(state) {
   $("sourceSummary").textContent = sources.length
     ? (sources.length === 1 ? "1 Quelle" : sources.length + " Quellen") + " → " + targets.join(", ")
     : "Noch keine Quelle eingerichtet.";
-  $("connectionBadge").textContent = !state.settings.addRosterToCal
-    ? "Dienstplan deaktiviert"
-    : state.rosterConfigured
-      ? state.connectionVerified
-        ? "Dienstplan verbunden"
-        : "Zugangsdaten gespeichert – Verbindung noch prüfen"
-      : "Dienstplan nicht eingerichtet. ROSTER wird übersprungen; Kalender-Abos können verwendet werden.";
+  // The roster only matters to someone who has one among the sources.
+  $("connectionBadge").parentElement.hidden = !sources.some((row) =>
+    /^(ROSTER$|TEAM_ROSTER:)/.test(row[0])
+  );
+  $("connectionBadge").textContent = state.rosterConfigured
+    ? state.connectionVerified
+      ? "Dienstplan verbunden"
+      : "Zugangsdaten gespeichert – Verbindung noch prüfen"
+    : "Dienstplan nicht eingerichtet. ROSTER wird übersprungen; Kalender-Abos können verwendet werden.";
+  // What the last run changed, as one line: the counts matter, but they are not the headline.
   $("metrics").replaceChildren();
-  $("metrics").hidden = !state.lastStats;
-  if (state.lastStats)
-    [
-      ["added", "Hinzugefügt"],
-      ["updated", "Aktualisiert"],
-      ["removed", "Entfernt"]
-    ].forEach(([key, title]) => {
-      const metric = element("div", undefined, "metric");
-      metric.append(element("strong", String(state.lastStats[key] || 0)), element("small", title));
-      $("metrics").append(metric);
-    });
+  $("lastRunFact").hidden = !state.lastStats;
+  if (state.lastStats) {
+    const counts = [
+      ["added", "hinzugefügt"],
+      ["updated", "aktualisiert"],
+      ["removed", "entfernt"]
+    ].map(([key, title]) => [state.lastStats[key] || 0, title]);
+    if (counts.every(([count]) => !count)) $("metrics").textContent = "Keine Änderungen";
+    else
+      counts.forEach(([count, title], index) =>
+        $("metrics").append(index ? ", " : "", element("strong", String(count)), " " + title)
+      );
+  }
 }

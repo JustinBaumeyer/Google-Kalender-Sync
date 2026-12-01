@@ -100,10 +100,11 @@ test('known time triggers work without an interactive user; forged triggers do n
 test('owner-only migration retains legacy values and regular expressions', () => {
   const app = shared(), c = load(app, owner);
   app.project.set('rosterUserToken', 'legacy-token'); app.project.set('rosterUserId', '123');
-  vm.runInContext('howFrequent = 120; ignoreEvents = [/^910050/i, {title: /Chemie/i, weekday: "Mo"}];', c);
+  vm.runInContext('howFrequent = 120; addTeamPartner = true; addRelief = true; ignoreEvents = [/^910050/i, {title: /Chemie/i, weekday: "Mo"}];', c);
   c.migrateLegacySettings_();
   const saved = c.readUserPreferences_();
   assert.equal(saved.howFrequent, 120);
+  assert.equal(saved.descriptionTemplate, c.descriptionTemplateWith_(['team', 'ablösung']), 'the former crew switches become template lines');
   assert.equal(saved.ignoreEvents[0].test('910050 lecture'), true);
   assert.equal(saved.ignoreEvents[1].title.test('CHEMIE'), true);
   assert.equal(app.users.get(owner).get('rosterUserToken'), 'legacy-token');
@@ -230,4 +231,21 @@ test('internal and migration functions are private to google.script.run', () => 
       assert.ok(match[1].endsWith('_') || publicNames.has(match[1]), file + ': ' + match[1]);
     }
   }
+});
+
+test('a roster that was switched off leaves the source list; the list alone decides', () => {
+  const app = shared(), c = load(app, alice);
+  app.users.get(alice).set('preferences', JSON.stringify({ addRosterToCal: false,
+    sourceCalendars: [['ROSTER', 'Dienstplan', 5], ['https://example.com/feed.ics', 'Privat', 9]] }));
+  const settings = c.readUserPreferences_();
+  assert.deepEqual(JSON.parse(JSON.stringify(settings.sourceCalendars)), [['https://example.com/feed.ics', 'Privat', 9]]);
+  assert.equal(settings.addRosterToCal, true);
+  // Saved with the switch off and the default sources: nothing of the roster remains.
+  app.users.get(alice).set('preferences', JSON.stringify({ addRosterToCal: false }));
+  assert.deepEqual(JSON.parse(JSON.stringify(c.readUserPreferences_().sourceCalendars)), []);
+  // A roster in the list is active as soon as there are credentials.
+  app.users.get(alice).set('preferences', JSON.stringify({}));
+  app.users.get(alice).set('rosterUserId', '123'); app.users.get(alice).set('rosterUserToken', 'token');
+  c.loadUserPreferences_();
+  assert.equal(c.isRosterSourceActive_(), true);
 });
