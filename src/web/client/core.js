@@ -192,6 +192,8 @@ function simple(parent, name, title, type = "text", help, options) {
   return control;
 }
 function invalid(control, text) {
+  const panel = control.closest("[data-panel]");
+  if (panel) showTab(panel.dataset.panel);
   for (let node = control.parentElement; node; node = node.parentElement)
     if (node.tagName === "DETAILS") node.open = true;
   control.setCustomValidity(text);

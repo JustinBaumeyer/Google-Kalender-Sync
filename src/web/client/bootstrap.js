@@ -48,15 +48,11 @@ $("preferences").addEventListener("submit", (event) => {
   event.preventDefault();
   action("saveAppSettings", "Einstellungen gespeichert.");
 });
-// The closed source list names its sources and calendars, also while they are edited.
-const sourcesChanged = () => {
-  updateSourcesSummary();
-  updateRosterVisibility();
-};
-["input", "change"].forEach((type) => $("sources").addEventListener(type, sourcesChanged));
-new MutationObserver(sourcesChanged).observe($("sources"), { childList: true });
+// Which settings apply depends on the kinds of sources, also while they are edited.
+["input", "change"].forEach((type) => $("sources").addEventListener(type, updateRosterVisibility));
+new MutationObserver(updateRosterVisibility).observe($("sources"), { childList: true });
 $("addSource").onclick = () => {
-  addSource(["", ""]);
+  addSource(["", ""], true);
   setDirty();
 };
 $("addRule").onclick = () => {
@@ -74,8 +70,8 @@ function editConnection(field = "employee") {
 $("editConnection").onclick = () => editConnection();
 $("enterToken").onclick = () => {
   showSettings(true);
+  showTab("roster");
   editConnection("token");
-  $("sectionConnection").scrollIntoView({ block: "start" });
 };
 $("testConnection").onclick = () => diagnostic("test");
 $("preview").onclick = () => diagnostic("preview");
@@ -85,37 +81,19 @@ $("dashboardPause").onclick = () => action("stopSync", "Automatischer Sync pausi
 $("dashboardEnable").onclick = () => action("install", "Automatischer Sync aktiviert.", true);
 $("repairTriggers").onclick = () => action("install", "Auslöser neu eingerichtet.");
 $("sectionNav").onclick = (event) => {
-  const target = event.target.closest("[data-section]");
-  if (!target) return;
-  const section = $(target.dataset.section);
-  if (section.tagName === "DETAILS") section.open = true;
-  if (section.id === "sectionSources") $("sourcesPanel").open = true;
-  section.scrollIntoView({
-    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-    block: "start"
-  });
+  const tab = event.target.closest("[data-tab]");
+  if (tab) showTab(tab.dataset.tab);
 };
-// The navigation marks the section being read.
-if ("IntersectionObserver" in window) {
-  const visible = new Set();
-  const spy = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => visible[entry.isIntersecting ? "add" : "delete"](entry.target.id));
-      const buttons = Array.from($("sectionNav").querySelectorAll("[data-section]"));
-      const current = buttons.find((button) => visible.has(button.dataset.section));
-      buttons.forEach((button) =>
-        button === current
-          ? button.setAttribute("aria-current", "true")
-          : button.removeAttribute("aria-current")
-      );
-    },
-    // A band below the sticky navigation: the section crossing it is the current one.
-    { rootMargin: "-15% 0px -70% 0px" }
-  );
-  $("sectionNav")
-    .querySelectorAll("[data-section]")
-    .forEach((button) => spy.observe($(button.dataset.section)));
-}
+// Arrow keys move between the tabs, as in any tab list.
+$("sectionNav").onkeydown = (event) => {
+  if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+  const tabs = Array.from($("sectionNav").querySelectorAll("[data-tab]:not([hidden])")),
+    index = tabs.findIndex((tab) => tab.dataset.tab === settingsTab),
+    next = tabs[(index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+  showTab(next.dataset.tab);
+  next.focus();
+  event.preventDefault();
+};
 // Relative times ("vor 10 Minuten") age while the page stays open.
 setInterval(() => {
   if (dashboardState && !document.hidden) renderStatus(dashboardState);

@@ -30,7 +30,7 @@ function sendAlertMail_(recipient, subject, lines) {
   try {
     MailApp.sendEmail(
       recipient,
-      "Dienstplan Sync: " + subject,
+      "Kalender Sync: " + subject,
       lines.concat(url ? ["", "App öffnen: " + url] : []).join("\n")
     );
     return true;

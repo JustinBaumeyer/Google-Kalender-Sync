@@ -55,11 +55,21 @@ async function open(settings={}, viewport={width:1120,height:950}, syncDelay=0,e
   await page.setContent(fs.readFileSync(path.join(__dirname,'../Index.html'),'utf8'));
   await page.locator('#overview').waitFor({state:'visible'});
   await page.locator('#editSettings').click();
-  // The source list starts closed; the tests below work inside it, as a person would after opening it.
-  if(!(await page.locator('#sourcesPanel').evaluate(node=>node.open)))await page.locator('#sourcesSummary').click();
+  // Most tests fill in fields from several tabs and source rows. For them every tab panel is shown
+  // and every source row is open; realUi() gives a test the page as a person sees it.
+  await page.evaluate(()=>{
+    const style=document.createElement('style');style.id='testAllTabs';
+    style.textContent='.tab-panel[data-inactive]{display:block!important}';document.head.append(style);
+    const openRows=()=>document.querySelectorAll('#sources details:not([open])').forEach(row=>row.open=true);
+    window.testRowObserver=new MutationObserver(openRows);window.testRowObserver.observe(document.getElementById('sources'),{childList:true});openRows();
+  });
   return {page,app,server,calls,errors,actualRunSync,releaseSync:()=>releaseSync()};
 }
 
+const realUi=page=>page.evaluate(()=>{
+  document.getElementById('testAllTabs').remove();window.testRowObserver.disconnect();
+  document.querySelectorAll('#sources details').forEach(row=>row.open=false);
+});
 async function save(page) {
   // The save bar only exists while something is unsaved; touching a field is enough.
   const button=page.getByRole('button',{name:'Einstellungen speichern',exact:true});
@@ -271,7 +281,6 @@ test('mobile layout fits the viewport and expanded forms remain usable',async()=
   const {page,errors}=await open({}, {width:390,height:844});
   try {
     await page.locator('#addRule').click();
-    await page.locator('#advanced summary').click();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);
     await page.screenshot({path:process.env.SETTINGS_SCREENSHOT_PATH || shot('settings-mobile'),fullPage:true});
     assert.deepEqual(errors,[]);
@@ -697,7 +706,6 @@ test('legend plan times keep consecutive colleague early duties separate with cr
     await row.getByRole('button',{name:'Suchen',exact:true}).click();
     await row.getByText('1 Treffer. Bitte die Person auswählen.',{exact:true}).waitFor();
     await row.getByLabel('Person auswählen',{exact:true}).selectOption('456');
-    await page.locator('#templates > summary').click();
     await page.getByRole('button',{name:'+ Teampartner',exact:true}).click();
     await page.getByRole('button',{name:'+ Ablösung',exact:true}).click();
     await save(page);
@@ -801,8 +809,8 @@ test('new accounts get a setup guide, and the owner an update notice, on a phone
     await page.screenshot({path:shot('overview-mobile-dark'),fullPage:true});
     await page.locator('#editSettings').click();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);
-    await page.locator('#sectionNav [data-section="advanced"]').click();
-    assert.equal(await page.locator('#advanced').getAttribute('open'),'');
+    await realUi(page);await page.locator('#tab-advanced').click();
+    assert.equal(await page.locator('#advanced').isVisible(),true);assert.equal(await page.locator('#sectionSources').isVisible(),false);
     await page.screenshot({path:shot('settings-mobile-dark'),fullPage:true});
     assert.deepEqual(errors,[]);
   }finally{await page.close();}
@@ -843,7 +851,7 @@ test('all text stays readable in the light and dark scheme, automatic or chosen 
     user.set('syncHistory',JSON.stringify([{at:new Date().toISOString(),ms:2100,ok:false,error:'Dienstplan-Zugriff abgelehnt'},{at:new Date(Date.now()-9e5).toISOString(),ms:4200,ok:true,added:1,updated:0,removed:0}]));
     app.project.set('availableVersion',String(server.version+1));
     await page.evaluate(()=>action('getAppState',''));
-    await page.locator('#advanced summary').click();await page.locator('#editConnection').click();
+    await page.locator('#editConnection').click();
     // [device preference, choice in the app, expected result]
     for(const [device,choice,dark] of [['light','auto',false],['dark','auto',true],['light','dark',true],['dark','light',false]]){
       await page.emulateMedia({colorScheme:device});
@@ -1001,16 +1009,16 @@ test('inviting someone names the second step: sharing the script project as view
 test('the template editor previews live, inserts placeholders, refuses typos and saves',async()=>{
   const {page,app,errors}=await open({sourceCalendars:[['ROSTER','Dienstplan','5']]});
   try {
-    await page.locator('#sectionNav [data-section="templates"]').click();
+    await realUi(page);await page.locator('#tab-templates').click();
     const description=page.getByRole('textbox',{name:'Beschreibung',exact:true});
     const title=page.getByRole('textbox',{name:'Titel eigener Dienste',exact:true});
     const preview=page.locator('#templatePreview'),card=preview.locator('.event-card');
     await card.locator('.event-card-title').waitFor();
-    assert.equal(await card.locator('.event-card-title').textContent(),'IT | ITW (Notfallsanitäter)');
+    assert.equal(await card.locator('.event-card-title').textContent(),'ITW | ITW Aachen (Notfallsanitäter)');
     await title.fill('{code} ab ');
     await page.locator('#templateChips button',{hasText:'{beginn}'}).click();
     assert.equal(await title.inputValue(),'{code} ab {beginn}','the chip goes where the caret was');
-    assert.equal(await card.locator('.event-card-title').textContent(),'IT ab 08:00');
+    assert.equal(await card.locator('.event-card-title').textContent(),'ITW ab 07:30');
     await description.fill('[Ich löse ab: {übernahme}]\n{fahrzeug}\n{teem}');
     assert.match(await preview.textContent(),/Beschreibung: Unbekannter Platzhalter \{fahrzeug\}\. Unbekannter Platzhalter \{teem\}\. Meintest du \{team\}\?/);
     await page.getByRole('button',{name:'Einstellungen speichern',exact:true}).click();
@@ -1020,13 +1028,13 @@ test('the template editor previews live, inserts placeholders, refuses typos and
     await page.getByRole('button',{name:'+ Ablösung',exact:true}).click();
     assert.equal(await description.inputValue(),'{typ}\n[Ablösung: {ablösung}]','a crew line is added once');
     await description.fill('[Ich löse ab: {übernahme}]');
-    assert.equal(await card.locator('.event-card-description').textContent(),'Ich löse ab: Dana Schulz');
+    assert.equal(await card.locator('.event-card-description').textContent(),'Ich löse ab: Lena Probe');
     await save(page);
     const saved=JSON.parse(app.users.get(alice).get('preferences'));
     assert.equal(saved.rosterTitleTemplate,'{code} ab {beginn}');
     assert.equal(saved.descriptionTemplate,'[Ich löse ab: {übernahme}]');
     await page.getByRole('button',{name:'Standard wiederherstellen',exact:true}).click();
-    assert.equal(await card.locator('.event-card-title').textContent(),'IT | ITW (Notfallsanitäter)');
+    assert.equal(await card.locator('.event-card-title').textContent(),'ITW | ITW Aachen (Notfallsanitäter)');
     assert.deepEqual(errors,[]);
   } finally {await page.close();}
 });
@@ -1034,10 +1042,10 @@ test('the template editor previews live, inserts placeholders, refuses typos and
 test('the template editor suggests placeholders, formats text and shows each kind of duty',async()=>{
   const {page,app,errors}=await open({sourceCalendars:[['ROSTER','Dienstplan','5']]});
   try {
-    await page.locator('#sectionNav [data-section="templates"]').click();
+    await realUi(page);await page.locator('#tab-templates').click();
     const description=page.getByRole('textbox',{name:'Beschreibung',exact:true});
     const card=page.locator('#templatePreview .event-card'),list=page.locator('#templateSuggestions');
-    await page.waitForFunction(()=>document.querySelector('#sectionNav [aria-current="true"]')?.dataset.section==='templates',null,{timeout:5000});
+    assert.equal(await page.locator('#tab-templates').getAttribute('aria-selected'),'true');
     // Typing "{" offers placeholders; arrow keys and Enter pick one, also by its ASCII spelling.
     await description.fill('');await description.pressSequentially('Mit {ue');
     assert.equal(await list.locator('code').first().textContent(),'{übernahme}','names that start with the typed letters come first');
@@ -1053,19 +1061,19 @@ test('the template editor suggests placeholders, formats text and shows each kin
     await page.getByRole('button',{name:'Fett',exact:true}).click();
     assert.equal((await description.inputValue()).split('\n')[0],'**{name}**');
     // The preview is the formatted event, built from elements and never from raw HTML.
-    assert.equal(await card.locator('.event-card-description b').textContent(),'ITW (Tagdienst)');
-    assert.deepEqual(await card.locator('.event-card-description li').allTextContents(),['Bea Müller','Emre Kaya']);
-    assert.equal(await card.locator('.event-card-description a').getAttribute('href'),'https://example.com/?q=ITW');
-    assert.match(await page.locator('#templatePreview .template-notes').textContent(),/formatiert gespeichert/);
+    assert.equal(await card.locator('.event-card-description b').textContent(),'ITW werktags Präsenz');
+    assert.deepEqual(await card.locator('.event-card-description li').allTextContents(),['Max Mustermann','Erika Musterfrau']);
+    assert.equal(await card.locator('.event-card-description a').getAttribute('href'),'https://example.com/?q=ITW%20Aachen');
+    assert.match(await page.locator('#templatePreview .template-notes').textContent(),/^Formatiert\./);
     // Each example shows what stays when values are missing.
     await page.locator('#templateExample').selectOption('bare');
     assert.equal(await card.locator('.event-card-description li').count(),0);
-    assert.equal(await card.locator('.event-card-title').textContent(),'IT | ITW');
+    assert.equal(await card.locator('.event-card-title').textContent(),'ITW | ITW Aachen');
     await page.locator('#templateExample').selectOption('tentative');
-    assert.match(await card.locator('.event-card-title').textContent(),/^Vorläufig: IT/);
+    assert.match(await card.locator('.event-card-title').textContent(),/^Vorläufig: ITW/);
     await page.getByRole('textbox',{name:'Titel für Dienstpläne anderer Personen',exact:true}).focus();
     assert.equal(await page.locator('#templateExample').inputValue(),'colleague','the preview follows the field being edited');
-    assert.equal(await card.locator('.event-card-title').textContent(),'Alex Meyer · IT');
+    assert.equal(await card.locator('.event-card-title').textContent(),'Kim Muster · ITW');
     await page.locator('#templates details.template-help summary').nth(1).click();
     assert.equal(await page.locator('#templateSyntax .template-guide-row').count(),10);
     await page.locator('#templates').screenshot({path:shot('vorlagen-desktop')});
@@ -1075,23 +1083,56 @@ test('the template editor suggests placeholders, formats text and shows each kin
   } finally {await page.close();}
 });
 
-test('the source list starts closed, names its sources and calendars, and opens where needed',async()=>{
-  const app=shared(),server=load(app,alice);
-  app.calendars.get(alice).push({id:'cal-privat',summary:'Privat',timeZone:'Europe/Berlin',accessRole:'owner'});
-  server.saveAppSettings({settings:{sourceCalendars:[['ROSTER','Dienstplan',5,'calendar-'+alice],['https://example.com/a.ics','Privat',9,'cal-privat'],['https://example.com/b.ics','Privat',9,'cal-privat']]},rosterUserId:'123',rosterUserToken:'saved-token'});
-  const page=await browser.newPage({viewport:{width:1120,height:950},locale:'de-DE'});const errors=[];page.on('pageerror',error=>errors.push(error.message));
-  await page.exposeFunction('serverCall',async({method,argument})=>JSON.parse(JSON.stringify(argument===undefined?await server[method]():await server[method](argument))??null));
-  await page.evaluate(()=>{function runner(s,e){return new Proxy({},{get:(_,k)=>k==='withSuccessHandler'?c=>runner(c,e):k==='withFailureHandler'?c=>runner(s,c):a=>window.serverCall({method:k,argument:a}).then(s,e)});}window.google={script:{run:runner()}};});
+test('each source is one closed line that names itself and opens for editing',async()=>{
+  const app=shared();load(app,alice);app.calendars.get(alice).push({id:'cal-privat',summary:'Privat',timeZone:'Europe/Berlin',accessRole:'owner'});
+  const {page,errors}=await open({sourceCalendars:[['ROSTER','Dienstplan',5,'calendar-'+alice],['TEAM_ROSTER:456','Dienstplan',3,'calendar-'+alice,'Kim Muster'],['https://calendar.example.org/a.ics','Privat',9,'cal-privat']]},{width:1120,height:950},0,app);
   try {
-    await page.setContent(fs.readFileSync(path.join(__dirname,'../Index.html'),'utf8'));
-    await page.locator('#overview').waitFor({state:'visible'});await page.locator('#editSettings').click();
-    assert.equal(await page.locator('#sourcesPanel').evaluate(node=>node.open),false);
-    assert.equal(await page.locator('[data-source-row]').first().isVisible(),false);
-    assert.match(await page.locator('#sourcesSummary').textContent(),/^3 Quellen → .*Privat$/);
-    await page.locator('#sectionNav [data-section="sectionSources"]').click();
-    assert.equal(await page.locator('#sourcesPanel').evaluate(node=>node.open),true,'the jump button opens it');
+    await realUi(page);
+    const rows=page.locator('#sources details');
+    assert.equal(await rows.count(),3);
+    assert.equal(await rows.evaluateAll(list=>list.some(row=>row.open)),false,'closed until needed');
+    assert.deepEqual(await rows.locator('summary').evaluateAll(list=>list.map(node=>Array.from(node.children,child=>child.textContent))),
+      [['Eigener Dienstplan','Dienstplan'],['Dienstplan von Kim Muster','Dienstplan'],['calendar.example.org','Privat']]);
+    assert.equal(await rows.first().getByLabel('Zielkalender',{exact:true}).isVisible(),false);
+    // Opening a line shows its fields; the line follows what is chosen.
+    await rows.nth(2).locator('summary').click();
+    await rows.nth(2).getByLabel('Zielkalender',{exact:true}).selectOption('__new');
+    await rows.nth(2).getByLabel('Name des neuen Kalenders',{exact:true}).fill('Verein');
+    assert.equal(await rows.nth(2).locator('.source-target').textContent(),'Verein');
     await page.getByRole('button',{name:'Quelle hinzufügen',exact:true}).click();
-    assert.match(await page.locator('#sourcesSummary').textContent(),/^4 Quellen/);
+    assert.equal(await rows.count(),4);assert.equal(await rows.nth(3).evaluate(row=>row.open),true,'a new source opens for editing');
+    await rows.nth(3).getByRole('button',{name:'Quelle entfernen',exact:true}).click();
+    assert.equal(await rows.count(),3);
+    // A mistake inside a closed line opens it.
+    await rows.nth(2).getByLabel('Name des neuen Kalenders',{exact:true}).fill('');
+    await rows.nth(2).locator('summary').click();
+    await page.getByRole('button',{name:'Einstellungen speichern',exact:true}).click();
+    assert.equal(await rows.nth(2).evaluate(row=>row.open),true);
+    await page.screenshot({path:shot('quellen-desktop'),fullPage:true});
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
+});
+
+test('settings are tabs: one area at a time, arrow keys, and a mistake opens its area',async()=>{
+  const {page,errors}=await open({sourceCalendars:[['ROSTER','Dienstplan','5']]});
+  try {
+    await realUi(page);
+    const tabs=page.locator('#sectionNav [role="tab"]');
+    assert.deepEqual(await tabs.allTextContents().then(list=>list.map(text=>text.trim())),['Quellen','Dienstplan','Vorlagen','Abgleich','Ausblenden','Erweitert']);
+    assert.equal(await page.locator('#tab-sources').getAttribute('aria-selected'),'true');
+    assert.equal(await page.locator('.tab-panel:visible').count(),1);
+    await page.locator('#tab-sync').click();
+    assert.equal(await page.locator('#sectionSchedule').isVisible(),true);assert.equal(await page.locator('#sectionSources').isVisible(),false);
+    await page.locator('#tab-sync').press('ArrowRight');
+    assert.equal(await page.locator('#tab-rules').getAttribute('aria-selected'),'true');
+    await page.locator('#tab-rules').press('ArrowLeft');await page.locator('#tab-sync').press('ArrowLeft');
+    assert.equal(await page.locator('#tab-templates').getAttribute('aria-selected'),'true');
+    // A field in another tab that cannot be saved brings its tab forward.
+    await page.locator('#template-descriptionTemplate').fill('{fahrzeug}');
+    await page.locator('#tab-advanced').click();
+    await page.getByRole('button',{name:'Einstellungen speichern',exact:true}).click();
+    assert.equal(await page.locator('#tab-templates').getAttribute('aria-selected'),'true');
+    assert.equal(await page.locator('#template-descriptionTemplate').isVisible(),true);
     assert.deepEqual(errors,[]);
   } finally {await page.close();}
 });
@@ -1099,30 +1140,41 @@ test('the source list starts closed, names its sources and calendars, and opens 
 test('the save bar appears only with unsaved changes or a message, and roster settings only with a roster',async()=>{
   const {page,app,errors}=await open({sourceCalendars:[['ROSTER','Dienstplan','5']]});
   try {
+    await realUi(page);
     const bar=page.locator('#savebar'),button=page.getByRole('button',{name:'Einstellungen speichern',exact:true});
+    const tabs=()=>page.locator('#sectionNav [role="tab"]:visible').allTextContents().then(list=>list.map(text=>text.trim()));
+    const shown=async(tab,selector)=>{await page.locator('#tab-'+tab).click();return page.locator(selector).isVisible();};
     assert.equal(await bar.isVisible(),false,'nothing to save right after loading');
     assert.equal(await page.getByText('Eigenen Dienstplan übernehmen').count(),0,'the source list alone decides');
-    const roster=['#sectionConnection','#sectionContent','#templates','#shiftCodes','label:has([data-preference="rosterTimeZone"])'];
-    for(const selector of roster)assert.equal(await page.locator(selector).isVisible(),true,selector);
-    // Without a roster among the sources its settings and their navigation entries go.
+    assert.deepEqual(await tabs(),['Quellen','Dienstplan','Vorlagen','Abgleich','Ausblenden','Erweitert']);
+    assert.equal(await shown('sync','label:has([data-preference="rosterTimeZone"])'),true);
+    assert.equal(await shown('rules','#shiftCodes'),true);
+    // Without a roster among the sources its tabs and settings go.
+    await page.locator('#tab-roster').click();await page.locator('#tab-sources').click();
+    await page.locator('#sources details summary').first().click();
     const kind=page.locator('[data-source-row]').first().getByLabel('Quelle',{exact:true});
+    await page.locator('#tab-templates').click();await page.locator('#tab-sources').click();
     await kind.selectOption('ICS');
-    for(const selector of roster)assert.equal(await page.locator(selector).isVisible(),false,selector);
-    assert.deepEqual(await page.locator('#sectionNav button:visible').allTextContents(),['Quellen','Zeitplan','Termine','Ausblenden','Erweitert']);
-    await page.locator('#advanced > summary').click();
-    assert.equal(await page.locator('label:has([data-preference="rosterUrl"])').isVisible(),false);
+    assert.deepEqual(await tabs(),['Quellen','Abgleich','Ausblenden','Erweitert']);
+    assert.equal(await shown('sync','label:has([data-preference="rosterTimeZone"])'),false);
+    assert.equal(await shown('rules','#shiftCodes'),false);
+    assert.equal(await shown('advanced','label:has([data-preference="rosterUrl"])'),false);
     assert.equal(await page.locator('label:has([data-preference="showSkipMessage"])').isVisible(),true);
     assert.equal(await bar.isVisible(),true);assert.equal(await button.isVisible(),true);
     assert.equal(await page.locator('#dirtyHint').textContent(),'Änderungen noch nicht gespeichert.');
     // Another person's roster brings back what applies to it, but not the own-roster options.
-    await kind.selectOption('TEAM_ROSTER');
-    assert.equal(await page.locator('#templates').isVisible(),true);assert.equal(await page.locator('#sectionConnection').isVisible(),true);
-    assert.equal(await page.locator('#sectionContent').isVisible(),false);
+    await page.locator('#tab-sources').click();await kind.selectOption('TEAM_ROSTER');
+    assert.deepEqual(await tabs(),['Quellen','Dienstplan','Vorlagen','Abgleich','Ausblenden','Erweitert']);
+    assert.equal(await shown('roster','#sectionConnection'),true);assert.equal(await page.locator('#sectionContent').isVisible(),false);
+    // A tab that goes away while it is open hands over to the sources.
+    await page.locator('#tab-sources').click();await kind.selectOption('ROSTER');await page.locator('#tab-templates').click();
+    await page.evaluate(()=>{const control=document.querySelector('[data-source-kind]');control.value='ICS';control.dispatchEvent(new Event('change',{bubbles:true}));});
+    assert.equal(await page.locator('#tab-sources').getAttribute('aria-selected'),'true');
     await kind.selectOption('ROSTER');
     await save(page);
     assert.equal(await button.isVisible(),false,'saved: only the confirmation remains');
     assert.equal(await bar.isVisible(),true);
-    await page.locator('[data-preference="onlyFutureEvents"]').check();
+    await page.locator('#tab-sync').click();await page.locator('[data-preference="onlyFutureEvents"]').check();
     assert.equal(await page.locator('#message').textContent(),'');assert.equal(await button.isVisible(),true);
     await save(page);
     await page.evaluate(()=>{$('message').textContent='';updateSavebar();});

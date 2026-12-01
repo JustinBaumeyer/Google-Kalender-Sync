@@ -58,7 +58,7 @@ function teamRosterPicker(grid, raw) {
     status,
     element(
       "small",
-      "Übernimmt die Planzeiten aus der Dienstlegende. Flexible oder unvollständige Zeiten erscheinen ganztägig. Jeder Dienst bleibt einzeln und als „Verfügbar“. Zeitraum: letzter Monat bis zwei Monate voraus. Teampartner und Ablösung lassen sich unten einschalten. Prüfe die Kalenderfreigaben."
+      "Übernimmt die Planzeiten aus der Dienstlegende. Flexible oder unvollständige Zeiten erscheinen ganztägig. Jeder Dienst bleibt einzeln und als „Verfügbar“. Zeitraum: letzter Monat bis zwei Monate voraus. Teampartner und Ablösung richtest du unter „Vorlagen“ ein. Prüfe die Kalenderfreigaben."
     )
   );
   grid.append(panel);

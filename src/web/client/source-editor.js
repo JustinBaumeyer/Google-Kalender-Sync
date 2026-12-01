@@ -15,9 +15,32 @@ function editorRow(container, title, map) {
   };
   return { row, grid };
 }
-function addSource(raw) {
-  const { row, grid } = editorRow($("sources"), "Kalenderquelle", sourceReaders);
+/**
+ * One source is one line: what it is and where it goes. The line opens to the fields
+ * that change it.
+ */
+function sourceRow() {
+  const row = element("details", undefined, "source-item"),
+    summary = element("summary"),
+    name = element("span", undefined, "source-name"),
+    target = element("span", undefined, "source-target"),
+    grid = element("div", undefined, "grid"),
+    remove = element("button", "Quelle entfernen", "remove");
+  summary.append(name, target);
+  remove.type = "button";
+  remove.onclick = () => {
+    sourceReaders.delete(row);
+    row.remove();
+    setDirty();
+  };
+  row.append(summary, grid, remove);
+  $("sources").append(row);
+  return { row, grid, name, target };
+}
+function addSource(raw, open) {
+  const { row, grid, name: rowName, target: rowTarget } = sourceRow();
   row.dataset.sourceRow = "";
+  row.open = !!open;
   const kind = field(
     grid,
     "Quelle",
@@ -68,6 +91,27 @@ function addSource(raw) {
   };
   kind.onchange = updateKind;
   updateKind();
+  // The closed line names the source and its calendar, also while they are edited.
+  const describe = () => {
+    const person = colleague.panel.querySelector("select").selectedOptions[0];
+    rowName.textContent =
+      kind.value === "ROSTER"
+        ? "Eigener Dienstplan"
+        : kind.value === "TEAM_ROSTER"
+          ? person && person.value
+            ? "Dienstplan von " + person.textContent.replace(/ · ID \d+$/, "")
+            : "Dienstplan einer anderen Person"
+          : (/^[a-z]+:\/\/([^/?#]+)/i.exec(url.value.trim()) || [])[1] || "Kalender-Abo";
+    const chosen = calendarChoices.find((cal) => cal.id === target.value);
+    rowTarget.textContent =
+      target.value === "__new"
+        ? newName.value.trim() || "neuer Kalender"
+        : chosen
+          ? chosen.name
+          : raw[1];
+  };
+  ["input", "change"].forEach((type) => row.addEventListener(type, describe));
+  describe();
   sourceReaders.set(row, () => {
     const person = kind.value === "TEAM_ROSTER" ? colleague.read() : null;
     const source = person
@@ -204,31 +248,6 @@ function addRule(raw = "") {
     return Object.keys(result).length === 1 && result.title !== undefined ? result.title : result;
   });
 }
-/** "3 Quellen → Dienstplan, Privat": what the closed source list holds. */
-function updateSourcesSummary() {
-  const rows = Array.from(sourceReaders.keys()),
-    targets = Array.from(
-      new Set(
-        rows
-          .map((row) => {
-            const target = row.querySelector("[data-calendar-target]");
-            if (!target) return "";
-            if (target.value === "__new")
-              return row.querySelector("[data-calendar-name]").value.trim();
-            const choice = calendarChoices.find((cal) => cal.id === target.value);
-            if (choice) return choice.name;
-            // A saved calendar this account no longer lists keeps its saved name.
-            const option = target.selectedOptions[0];
-            return option ? option.textContent.replace(/ \(gespeicherter Kalender\)$/, "") : "";
-          })
-          .filter(Boolean)
-      )
-    );
-  $("sourcesSummary").textContent = rows.length
-    ? (rows.length === 1 ? "1 Quelle" : rows.length + " Quellen") +
-      (targets.length ? " → " + targets.join(", ") : "")
-    : "Noch keine Quelle";
-}
 /**
  * Roster settings only appear while a roster is among the sources: "own" needs the own
  * roster, "any" also accepts another person's. The connection is offered as well while
@@ -245,25 +264,18 @@ function updateRosterVisibility() {
   document.querySelectorAll("#preferences [data-roster]").forEach((node) => {
     node.hidden = !show[node.dataset.roster];
   });
-  $("sectionNav")
-    .querySelectorAll("[data-section]")
-    .forEach((button) => (button.hidden = $(button.dataset.section).hidden));
+  // An area that just went away hands over to the sources.
+  showTab(settingsTab);
 }
 function renderLists() {
   sourceReaders.clear();
   ruleReaders.clear();
   $("sources").replaceChildren();
   $("rules").replaceChildren();
-  current.settings.sourceCalendars.forEach(addSource);
-  // Closed by default; open while there is nothing in it or a calendar still has to be
-  // chosen. Once the person opened or closed it, a re-render keeps their choice.
-  const panel = $("sourcesPanel");
-  const needed = !current.settings.sourceCalendars.length || !!current.needsCalendarSelection;
-  if (!panel.dataset.ready || needed) {
-    panel.open = needed;
-    panel.dataset.ready = "true";
-  }
-  updateSourcesSummary();
+  // Each line is closed until it is needed: a calendar that still has to be chosen opens it.
+  current.settings.sourceCalendars.forEach((row) =>
+    addSource(row, !!current.needsCalendarSelection && !row[3])
+  );
   updateRosterVisibility();
   current.settings.ignoreEvents.forEach(addRule);
   const codes = input("text", current.settings.rosterIgnoreList.join(", "));

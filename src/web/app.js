@@ -29,12 +29,12 @@ function accessDeniedPage_() {
     "h1{font-size:1.4rem;margin:0 0 .75rem}p{margin:.5rem 0}a{color:#146947}" +
     ".muted{color:#5b6e64;font-size:.9rem}" +
     "@media (prefers-color-scheme:dark){body{background:#0f1714;color:#e4ede7}main{background:#17221d;border-color:#2b3a33}a{color:#7fd0a6}.muted{color:#9db0a5}}" +
-    "</style></head><body><main><h1>Dienstplan Sync</h1><p>Kein Zugriff. " +
+    "</style></head><body><main><h1>Kalender Sync</h1><p>Kein Zugriff. " +
     reason +
     '</p><p class="muted">Bist du im Browser mit mehreren Google-Konten angemeldet? Dann öffne den Link in einem Fenster, in dem nur das eingeladene Konto angemeldet ist, oder bitte den App-Inhaber, dieses Konto freizuschalten.</p>' +
     '<p class="muted"><a href="' +
     publicSiteUrl +
-    '">Über Dienstplan Sync</a> · <a href="' +
+    '">Über Kalender Sync</a> · <a href="' +
     publicSiteUrl +
     'datenschutz.html">Datenschutz</a></p></main></body></html>'
   );
@@ -52,7 +52,7 @@ function doGet() {
   } catch (err) {
     output = HtmlService.createHtmlOutput(accessDeniedPage_());
   }
-  output.setTitle("Dienstplan Sync");
+  output.setTitle("Kalender Sync");
   // Apps Script drops viewport tags from the HTML file; without this call phones
   // render the page at desktop width and the mobile layout never applies.
   output.addMetaTag("viewport", "width=device-width, initial-scale=1");

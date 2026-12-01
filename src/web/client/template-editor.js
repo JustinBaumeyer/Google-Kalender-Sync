@@ -64,18 +64,15 @@ function renderTemplateEditor() {
   const fields = [
     {
       name: "rosterTitleTemplate",
-      title: "Titel eigener Dienste",
-      help: "Auch für vorläufige Dienste; sie beginnen immer mit „Vorläufig:“."
+      title: "Titel eigener Dienste"
     },
     {
       name: "colleagueTitleTemplate",
-      title: "Titel für Dienstpläne anderer Personen",
-      help: "Für Quellen „Dienstplan einer anderen Person“."
+      title: "Titel für Dienstpläne anderer Personen"
     },
     {
       name: "descriptionTemplate",
-      title: "Beschreibung",
-      help: "Für alle Dienst-Termine. Formatierung wie **fett** oder Listen zeigt Google Kalender an; ohne sie bleibt die Beschreibung reiner Text."
+      title: "Beschreibung"
     }
   ];
   const markdown = (name) => name === "descriptionTemplate";
@@ -142,7 +139,7 @@ function renderTemplateEditor() {
       notes.append(
         element(
           "p",
-          "Die Beschreibung wird formatiert gespeichert. Google Kalender zeigt sie so an; andere Kalender-Apps zeigen dafür teils Zeichen wie <b>.",
+          "Formatiert. Andere Kalender-Apps als Google zeigen dafür teils Zeichen wie <b>.",
           "muted"
         )
       );
@@ -232,16 +229,13 @@ function renderTemplateEditor() {
   fields.forEach((item) => {
     const wrapper = element("div", undefined, "template-field"),
       label = element("label", item.title),
-      control = markdown(item.name) ? element("textarea") : input("text"),
-      hint = element("small", item.help);
+      control = markdown(item.name) ? element("textarea") : input("text");
     control.id = "template-" + item.name;
     label.htmlFor = control.id;
-    hint.id = control.id + "-help";
     control.value = current.settings[item.name];
     control.spellcheck = false;
     control.autocomplete = "off";
     control.dataset.preference = item.name;
-    control.setAttribute("aria-describedby", hint.id);
     control.setAttribute("aria-autocomplete", "list");
     control.setAttribute("aria-controls", suggestions.id);
     wrapper.append(label);
@@ -292,7 +286,7 @@ function renderTemplateEditor() {
       );
       wrapper.append(toolbar);
     }
-    wrapper.append(control, hint);
+    wrapper.append(control);
     box.append(wrapper);
     controls[item.name] = control;
     control.addEventListener("focus", () => {
@@ -359,23 +353,16 @@ function renderTemplateEditor() {
   const guide = $("templateSyntax"),
     sample = examples[0].values;
   [
-    ["{rolle|ohne Rolle}", "Ersatztext, wenn der Wert leer ist", { rolle: "" }],
-    ["[Team: {team}]", "Optionaler Teil: entfällt, solange seine Platzhalter leer sind"],
-    [
-      "{code} · {rolle} · {typ}",
-      "Trennzeichen neben einem leeren Wert entfallen mit ihm",
-      { rolle: "" }
-    ],
-    ["Team ({team:anzahl}): {team}", "Zählt die Einträge"],
-    ["- {team:einzeln}", "Eine Zeile je Eintrag, hier als Liste"],
-    ["{wochentag:kurz}, {datum:kurz}", "Kurzformen von Wochentag und Datum"],
-    ["**Wichtig:** *bitte* lesen", "Fett und kursiv"],
+    ["{rolle|ohne Rolle}", "Ersatztext", { rolle: "" }],
+    ["[Team: {team}]", "Optionaler Teil"],
+    ["{code} · {rolle} · {typ}", "Leerer Wert", { rolle: "" }],
+    ["Team ({team:anzahl}): {team}", "Anzahl"],
+    ["- {team:einzeln}", "Zeile je Eintrag"],
+    ["{wochentag:kurz}, {datum:kurz}", "Kurzform"],
+    ["**Wichtig:** *bitte* lesen", "Fett, kursiv"],
     ["# Team", "Überschrift"],
-    [
-      "[Karte](https://maps.google.com/?q={arbeitsplatz})",
-      "Link, auch mit Platzhaltern in der Adresse"
-    ],
-    ["\\[Notiz\\] \\*", "Mit \\ davor steht das Zeichen selbst da"]
+    ["[Karte](https://maps.google.com/?q={arbeitsplatz})", "Link"],
+    ["\\[Notiz\\] \\*", "Zeichen selbst"]
   ].forEach(([template, help, change]) => {
     const row = element("div", undefined, "template-guide-row"),
       result = element("div", undefined, "template-guide-result");

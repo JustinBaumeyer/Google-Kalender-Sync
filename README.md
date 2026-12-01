@@ -1,4 +1,4 @@
-# Dienstplan Sync
+# Kalender Sync
 
 Eine gemeinsame Apps-Script-App für Dienstpläne und Kalender-Abos. Jede Person
 verwendet ihr eigenes Google-Konto und speichert ihre eigenen Zugangsdaten.
@@ -20,9 +20,15 @@ mehr in seiner Quellenliste. Einstellungen, die nur den Dienstplan betreffen (Zu
 Vorlagen, Zeitzone, Dienstkürzel, Planungsgruppen), erscheinen nur, solange ein Dienstplan unter den
 Quellen ist. Die Leiste zum Speichern erscheint erst, wenn es etwas zu speichern gibt.
 
+Die Einstellungen sind in sechs Reiter gegliedert: **Quellen**, **Dienstplan** (Zugangsdaten und was
+übernommen wird), **Vorlagen**, **Abgleich** (Intervall, E-Mail-Warnungen, Umgang mit Terminen),
+**Ausblenden** und **Erweitert**. Unter „Quellen“ ist jede Quelle eine Zeile, die sagt, was wohin
+übernommen wird, und sich zum Ändern aufklappen lässt. Die Reiter „Dienstplan“ und „Vorlagen“ gibt es
+nur, solange ein Dienstplan unter den Quellen ist.
+
 ### Titel und Beschreibung anpassen
 
-Unter Einstellungen → **Titel und Beschreibung anpassen** lassen sich der Titel eigener Dienste,
+Unter Einstellungen → **Vorlagen** lassen sich der Titel eigener Dienste,
 der Titel für Dienstpläne anderer Personen und die Beschreibung aller Dienst-Termine als Vorlage
 festlegen.
 Sie gelten für Dienste aus dem eigenen Dienstplan, vorläufige Dienste und Dienstpläne anderer Personen,
@@ -194,7 +200,7 @@ ohne Anmeldung öffnen und unter **Google Auth Platform → Branding** eintragen
 
 | Feld | Wert |
 | --- | --- |
-| Anwendungsname | Dienstplan Sync |
+| Anwendungsname | Kalender Sync |
 | Startseite | https://justinbaumeyer.github.io/Google-Kalender-Sync/ |
 | Datenschutzerklärung | https://justinbaumeyer.github.io/Google-Kalender-Sync/datenschutz.html |
 
