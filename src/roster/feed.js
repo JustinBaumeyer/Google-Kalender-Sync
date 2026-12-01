@@ -75,7 +75,8 @@ function getRosterICal_(skipTokenRefresh) {
     // planning group would otherwise look like deleted duties.
     var teamIndex = {},
       teamRosters = null,
-      request = null;
+      request = null,
+      crewLoaded = false;
     var tentativeMonths = preference_("addTentativeRoster")
       ? unpublishedRosterMonths_(jsonResponse, JSON.parse(payload))
       : [];
@@ -92,7 +93,10 @@ function getRosterICal_(skipTokenRefresh) {
           request.to,
           tentativeMonths.length > 0
         );
-        if (teamCrewWanted_()) teamIndex = buildTeamDutyIndex_(teamRosters);
+        if (teamCrewWanted_()) {
+          teamIndex = buildTeamDutyIndex_(teamRosters);
+          crewLoaded = teamRosters.complete;
+        }
       } catch (e) {
         if (e.syncPaused || tentativeMonths.length) throw e;
         log_("Could not build team-duty index: " + (e.message || e));
@@ -184,7 +188,7 @@ function getRosterICal_(skipTokenRefresh) {
 
     //------------------------ Emit (consolidated) shift events ------------------------
     var consolidated = consolidateShiftBlocks_(allShiftBlocks);
-    rememberPreviewDuty_(consolidated);
+    rememberPreviewDuty_(consolidated, crewLoaded);
     consolidated.forEach((block) => {
       icsContent += shiftBlockToICal_(block);
     });

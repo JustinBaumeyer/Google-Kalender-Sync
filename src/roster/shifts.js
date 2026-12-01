@@ -205,9 +205,10 @@ var previewDutyKey = "previewDuty";
  * Keeps the next own duty for the preview of the template editor, in the account's own
  * cache and for six hours at most: the editor then shows a real duty without asking the
  * roster again. Crew lists are only filled for placeholders the templates used in this
- * run, so `crew` says which of them are known.
+ * run, and only when the team view could be read (`crewLoaded`), so `crew` says which
+ * of them are known.
  */
-function rememberPreviewDuty_(blocks) {
+function rememberPreviewDuty_(blocks, crewLoaded) {
   var cache = annualCache_();
   if (!cache || teamCrewSuspended) return;
   var now = Date.now();
@@ -227,9 +228,9 @@ function rememberPreviewDuty_(blocks) {
           tentative: !!next.tentative,
           values: shiftTemplateValues_(next),
           crew: {
-            team: teamCrewWanted_("team"),
-            ablösung: teamCrewWanted_("ablösung"),
-            übernahme: teamCrewWanted_("übernahme")
+            team: !!crewLoaded && teamCrewWanted_("team"),
+            ablösung: !!crewLoaded && teamCrewWanted_("ablösung"),
+            übernahme: !!crewLoaded && teamCrewWanted_("übernahme")
           }
         }),
         21600

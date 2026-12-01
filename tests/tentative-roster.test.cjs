@@ -134,6 +134,11 @@ test('a run remembers the next own duty for the editor preview, in the account c
   assert.equal(duty.tentative,false);
   assert.deepEqual(JSON.parse(JSON.stringify(duty.crew)),{team:true,'ablösung':false,'übernahme':false});
   assert.deepEqual(ttl,[21600]);
+  // A team view that could not be read leaves the crew unknown, not empty.
+  const failing=run({settings:{descriptionTemplate:'{name}\n[Team: {team}]',addTentativeRoster:false},now:'2026-11-11T09:00:00Z',response:url=>url.endsWith('team-duty/roster/123')?{status:500,body:{}}:null});
+  failing.c.CacheService=c.CacheService;failing.feed();
+  assert.deepEqual(JSON.parse(JSON.stringify(c.readPreviewDuty_().crew)),{team:false,'ablösung':false,'übernahme':false});
+  env.feed();
   // A preview or connection test must not replace it with a duty that lacks its crew.
   store.set('previewDuty','"kept"');c.teamCrewSuspended=true;env.feed();
   assert.equal(store.get('previewDuty'),'"kept"');

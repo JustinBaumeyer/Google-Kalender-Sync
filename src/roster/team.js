@@ -299,6 +299,8 @@ function loadTeamRosters_(monthParams, from, to, strict) {
 
   if (strict && !complete)
     throw new Error("Die Teamübersicht konnte nicht vollständig geladen werden.");
+  // Callers that tolerate partial data can still tell that something is missing.
+  rosters.complete = complete;
   if (complete) teamRosterCache[key] = rosters;
   return rosters;
 }
