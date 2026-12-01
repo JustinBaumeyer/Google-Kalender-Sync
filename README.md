@@ -13,6 +13,13 @@ Dienst endet, wenn er beginnt, also wen man ablöst. Es gibt dafür keine eigene
 ermittelt sie aus der Teamübersicht, sobald eine Vorlage `{team}`, `{ablösung}` oder
 `{übernahme}` verwendet, und fragt die Teamübersicht sonst gar nicht erst ab.
 
+Ob der eigene Dienstplan übernommen wird, entscheidet allein die Liste der Kalenderquellen: Steht
+dort „Eigener DRK-Dienstplan“, wird er synchronisiert, sobald Zugangsdaten hinterlegt sind. Einen
+eigenen Schalter dafür gibt es nicht mehr; wer ihn ausgeschaltet hatte, findet den Dienstplan nicht
+mehr in seiner Quellenliste. Einstellungen, die nur den Dienstplan betreffen (Zugangsdaten, Inhalte,
+Vorlagen, Zeitzone, Dienstkürzel, Planungsgruppen), erscheinen nur, solange ein Dienstplan unter den
+Quellen ist. Die Leiste zum Speichern erscheint erst, wenn es etwas zu speichern gibt.
+
 ### Titel und Beschreibung anpassen
 
 Unter Einstellungen → **Titel und Beschreibung anpassen** lassen sich der Titel eigener Dienste,

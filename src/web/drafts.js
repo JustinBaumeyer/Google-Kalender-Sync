@@ -88,7 +88,6 @@ function withDraftPreferences_(input, operation) {
 
 function testRosterConnection(input) {
   return withDraftPreferences_(input, function (settings, fetchRoster) {
-    if (!addRosterToCal) throw new Error("Bitte die Dienstplan-Quelle zum Prüfen aktivieren.");
     if (!hasRosterCredentials_(rosterUserId, rosterUserToken))
       throw new Error("Bitte Mitarbeiter-ID und Dienstplan-Token eingeben.");
     addRosterSinceStart = false;

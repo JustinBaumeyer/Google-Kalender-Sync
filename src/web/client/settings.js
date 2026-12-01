@@ -15,7 +15,7 @@ function renderFields() {
       v < 60 ? "Alle " + v + " Minuten" : v === 60 ? "Stündlich" : "Alle " + v / 60 + " Stunden"
     ])
   );
-  simple(schedule, "rosterTimeZone", "Zeitzone des Dienstplans", "text", undefined, [
+  const zone = simple(schedule, "rosterTimeZone", "Zeitzone des Dienstplans", "text", undefined, [
     ["Europe/Berlin", "Deutschland · Europe/Berlin"],
     ["Europe/Vienna", "Österreich · Europe/Vienna"],
     ["Europe/Zurich", "Schweiz · Europe/Zurich"],
@@ -57,7 +57,6 @@ function renderFields() {
     emailMode.value === "off" ? false : emailMode.value === "self" ? true : email.value.trim()
   );
   [
-    ["addRosterToCal", "Eigenen Dienstplan übernehmen"],
     ["addRosterRequests", "Einsatzwünsche anzeigen"],
     ["addAbsences", "Abwesenheiten anzeigen"],
     ["oncallAsFree", "Rufbereitschaft als verfügbar markieren"],
@@ -139,6 +138,11 @@ function renderFields() {
     return values.map(Number);
   });
   renderTemplateEditor();
-  simple(advanced, "rosterUrl", "Adresse des Dienstplan-Servers", "url");
+  const server = simple(advanced, "rosterUrl", "Adresse des Dienstplan-Servers", "url");
+  // Shown only while a roster is among the sources (updateRosterVisibility).
+  [zone, groups, server].forEach((control) => (control.closest("label").dataset.roster = "any"));
+  advanced
+    .querySelector('[data-preference="addRosterSinceStart"]')
+    .closest("label").dataset.roster = "own";
   toggle(advanced, "showSkipMessage", "Unveränderte Termine im Protokoll anzeigen");
 }

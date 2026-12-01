@@ -206,6 +206,8 @@ function renderDashboard(state) {
   renderSetupGuide(state);
   $("dashboardEnable").hidden = state.enabled;
   $("dashboardPause").hidden = !state.enabled;
+  $("enable").hidden = state.enabled;
+  $("stop").hidden = !state.enabled;
   $("updateNotice").hidden = !state.availableVersion;
   $("updateTitle").textContent = "Version " + state.availableVersion + " ist verfügbar";
   $("updateText").textContent =
@@ -221,13 +223,15 @@ function renderDashboard(state) {
   $("sourceSummary").textContent = sources.length
     ? (sources.length === 1 ? "1 Quelle" : sources.length + " Quellen") + " → " + targets.join(", ")
     : "Noch keine Quelle eingerichtet.";
-  $("connectionBadge").textContent = !state.settings.addRosterToCal
-    ? "Dienstplan deaktiviert"
-    : state.rosterConfigured
-      ? state.connectionVerified
-        ? "Dienstplan verbunden"
-        : "Zugangsdaten gespeichert – Verbindung noch prüfen"
-      : "Dienstplan nicht eingerichtet. ROSTER wird übersprungen; Kalender-Abos können verwendet werden.";
+  // The roster only matters to someone who has one among the sources.
+  $("connectionBadge").parentElement.hidden = !sources.some((row) =>
+    /^(ROSTER$|TEAM_ROSTER:)/.test(row[0])
+  );
+  $("connectionBadge").textContent = state.rosterConfigured
+    ? state.connectionVerified
+      ? "Dienstplan verbunden"
+      : "Zugangsdaten gespeichert – Verbindung noch prüfen"
+    : "Dienstplan nicht eingerichtet. ROSTER wird übersprungen; Kalender-Abos können verwendet werden.";
   // What the last run changed, as one line: the counts matter, but they are not the headline.
   $("metrics").replaceChildren();
   $("lastRunFact").hidden = !state.lastStats;

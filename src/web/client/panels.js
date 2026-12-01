@@ -39,13 +39,8 @@ async function diagnostic(kind) {
       kind === "preview"
         ? collect()
         : Object.assign(
-            {
-              settings: {
-                rosterUrl: readers.get("rosterUrl")(),
-                addRosterToCal: readers.get("addRosterToCal")()
-              }
-            },
-            collectRosterCredentials(readers.get("addRosterToCal")())
+            { settings: { rosterUrl: readers.get("rosterUrl")() } },
+            collectRosterCredentials(true)
           );
   } catch (error) {
     message(error.message, true);

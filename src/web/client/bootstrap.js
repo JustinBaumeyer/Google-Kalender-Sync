@@ -49,8 +49,12 @@ $("preferences").addEventListener("submit", (event) => {
   action("saveAppSettings", "Einstellungen gespeichert.");
 });
 // The closed source list names its sources and calendars, also while they are edited.
-["input", "change"].forEach((type) => $("sources").addEventListener(type, updateSourcesSummary));
-new MutationObserver(updateSourcesSummary).observe($("sources"), { childList: true });
+const sourcesChanged = () => {
+  updateSourcesSummary();
+  updateRosterVisibility();
+};
+["input", "change"].forEach((type) => $("sources").addEventListener(type, sourcesChanged));
+new MutationObserver(sourcesChanged).observe($("sources"), { childList: true });
 $("addSource").onclick = () => {
   addSource(["", ""]);
   setDirty();

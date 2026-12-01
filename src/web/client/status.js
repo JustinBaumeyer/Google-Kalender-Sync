@@ -1,16 +1,41 @@
+/**
+ * The bar at the bottom of the settings is there when something waits to be saved or a
+ * message has to be read, and gone otherwise.
+ */
+function updateSavebar() {
+  const first = !!current && !current.hasSavedPreferences,
+    calendars = !!current && !!current.needsCalendarSelection,
+    unsaved = dirty || first || calendars;
+  $("save").hidden = !unsaved;
+  $("dirtyHint").hidden = !unsaved;
+  $("dirtyHint").textContent = dirty
+    ? "Änderungen noch nicht gespeichert."
+    : first
+      ? "Diese Einstellungen sind noch nicht gespeichert."
+      : "Bitte speichern, damit die Kalenderauswahl übernommen wird.";
+  $("savebar").hidden = !unsaved && !$("message").textContent;
+}
 function setDirty(value = true) {
   dirty = value;
   if (value && !$("message").classList.contains("error")) $("message").textContent = "";
-  $("dirtyHint").textContent = value
-    ? "Änderungen noch nicht gespeichert."
-    : "Alle Änderungen gespeichert.";
+  updateSavebar();
 }
+let messageTimer = 0;
 function message(text, error = false) {
+  clearTimeout(messageTimer);
+  // A finished action is confirmed briefly; errors and running actions stay.
+  if (text && !error && !/…$/.test(text))
+    messageTimer = setTimeout(() => {
+      if ($("message").textContent !== text) return;
+      $("message").textContent = "";
+      updateSavebar();
+    }, 8000);
   $("message").textContent = $("preferences").hidden ? "" : text;
   $("globalMessage").textContent = $("preferences").hidden ? text : "";
   $("message").className = error ? "error" : "";
   $("globalMessage").className = error ? "flash error" : "flash";
   $("initialError").textContent = "";
+  updateSavebar();
 }
 function busy(value) {
   ["settingsFields", "adminFields", "migrationFields", "annualFields"].forEach(

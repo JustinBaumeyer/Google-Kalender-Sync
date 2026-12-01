@@ -232,3 +232,20 @@ test('internal and migration functions are private to google.script.run', () => 
     }
   }
 });
+
+test('a roster that was switched off leaves the source list; the list alone decides', () => {
+  const app = shared(), c = load(app, alice);
+  app.users.get(alice).set('preferences', JSON.stringify({ addRosterToCal: false,
+    sourceCalendars: [['ROSTER', 'Dienstplan', 5], ['https://example.com/feed.ics', 'Privat', 9]] }));
+  const settings = c.readUserPreferences_();
+  assert.deepEqual(JSON.parse(JSON.stringify(settings.sourceCalendars)), [['https://example.com/feed.ics', 'Privat', 9]]);
+  assert.equal(settings.addRosterToCal, true);
+  // Saved with the switch off and the default sources: nothing of the roster remains.
+  app.users.get(alice).set('preferences', JSON.stringify({ addRosterToCal: false }));
+  assert.deepEqual(JSON.parse(JSON.stringify(c.readUserPreferences_().sourceCalendars)), []);
+  // A roster in the list is active as soon as there are credentials.
+  app.users.get(alice).set('preferences', JSON.stringify({}));
+  app.users.get(alice).set('rosterUserId', '123'); app.users.get(alice).set('rosterUserToken', 'token');
+  c.loadUserPreferences_();
+  assert.equal(c.isRosterSourceActive_(), true);
+});

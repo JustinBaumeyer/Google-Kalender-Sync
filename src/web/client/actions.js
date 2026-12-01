@@ -24,7 +24,7 @@ function collect() {
   });
   const credentials = collectRosterCredentials(
     settings.sourceCalendars.some(
-      (row) => (settings.addRosterToCal && row[0] === "ROSTER") || row[0].startsWith("TEAM_ROSTER:")
+      (row) => row[0] === "ROSTER" || row[0].startsWith("TEAM_ROSTER:")
     ) && !!(current.hasToken || $("token").value.trim())
   );
   document.querySelectorAll("#preferences input").forEach((control) => {

@@ -30,6 +30,7 @@ function addSource(raw) {
       raw[0] === "ROSTER" ? "ROSTER" : raw[0].startsWith("TEAM_ROSTER:") ? "TEAM_ROSTER" : "ICS"
     )
   );
+  kind.dataset.sourceKind = "";
   const url = field(
     grid,
     "Adresse des Kalender-Abos",
@@ -228,6 +229,26 @@ function updateSourcesSummary() {
       (targets.length ? " → " + targets.join(", ") : "")
     : "Noch keine Quelle";
 }
+/**
+ * Roster settings only appear while a roster is among the sources: "own" needs the own
+ * roster, "any" also accepts another person's. The connection is offered as well while
+ * there is no source at all, because that is where a new setup starts.
+ */
+function updateRosterVisibility() {
+  const kinds = Array.from(
+    $("sources").querySelectorAll("[data-source-kind]"),
+    (control) => control.value
+  );
+  const own = kinds.includes("ROSTER"),
+    any = own || kinds.includes("TEAM_ROSTER"),
+    show = { own, any, connection: any || !kinds.length };
+  document.querySelectorAll("#preferences [data-roster]").forEach((node) => {
+    node.hidden = !show[node.dataset.roster];
+  });
+  $("sectionNav")
+    .querySelectorAll("[data-section]")
+    .forEach((button) => (button.hidden = $(button.dataset.section).hidden));
+}
 function renderLists() {
   sourceReaders.clear();
   ruleReaders.clear();
@@ -243,6 +264,7 @@ function renderLists() {
     panel.dataset.ready = "true";
   }
   updateSourcesSummary();
+  updateRosterVisibility();
   current.settings.ignoreEvents.forEach(addRule);
   const codes = input("text", current.settings.rosterIgnoreList.join(", "));
   codes.dataset.preference = "rosterIgnoreList";

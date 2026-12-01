@@ -15,6 +15,8 @@ var preferenceDefaults = {
   consolidateEvents: true,
   consolidateMaxGapMinutes: 0,
   ignoreEvents: [],
+  // No longer read: the roster is used when it is among the sources. Kept so settings
+  // saved with it stay valid; see upgradeSavedPreferences_.
   addRosterToCal: true,
   addRosterSinceStart: false,
   rosterTimeZone: "Europe/Berlin",
@@ -61,6 +63,16 @@ function upgradeSavedPreferences_(settings) {
     if (typeof settings[name] == "string")
       settings[name] = withoutRetiredPlaceholders_(settings[name]);
   });
+  // Until version 36 a switch could turn the own roster off while it stayed in the
+  // source list. Now the list alone decides, so a switched-off roster leaves it.
+  if (settings.addRosterToCal === false) {
+    settings.sourceCalendars = (
+      settings.sourceCalendars || preferenceDefaults.sourceCalendars
+    ).filter(function (row) {
+      return !Array.isArray(row) || row[0] != "ROSTER";
+    });
+    delete settings.addRosterToCal;
+  }
   return settings;
 }
 

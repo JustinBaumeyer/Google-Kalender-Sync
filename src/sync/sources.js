@@ -8,7 +8,7 @@ function hasRosterCredentials_(employee, token) {
 }
 
 function isRosterSourceActive_() {
-  return addRosterToCal && hasRosterCredentials_(rosterUserId, rosterUserToken);
+  return hasRosterCredentials_(rosterUserId, rosterUserToken);
 }
 
 function hasActiveSyncSources_() {

@@ -779,10 +779,6 @@ button:disabled {
   flex: 1;
   min-width: 0;
 }
-.savebar .actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
 .savebar #dirtyHint {
   margin: 0;
 }
@@ -1299,7 +1295,6 @@ th {
     bottom: 0.4rem;
     padding: 0.7rem 0.8rem;
   }
-  .savebar .actions,
   .settings-tools {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

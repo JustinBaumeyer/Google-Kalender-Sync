@@ -14,7 +14,7 @@
     <button type="button" data-section="advanced">Erweitert</button>
   </nav>
   <fieldset id="settingsFields">
-    <section id="sectionConnection">
+    <section id="sectionConnection" data-roster="connection">
       <h2>Dienstplan verbinden</h2>
       <p class="muted"
         >Die App verwendet deine eigenen Dienstplan-Zugangsdaten. Ohne Mitarbeiter-ID und Token
@@ -70,11 +70,11 @@
       <div class="grid" id="schedule"></div>
       <div class="grid" id="emailSettings"></div>
     </section>
-    <section id="sectionContent">
+    <section id="sectionContent" data-roster="own">
       <h2>Was soll übernommen werden?</h2>
       <div class="grid" id="rosterSettings"></div>
     </section>
-    <details class="panel" id="templates"
+    <details class="panel" id="templates" data-roster="any"
       ><summary>Titel und Beschreibung anpassen</summary>
       <p class="muted"
         >Lege fest, wie deine Dienste im Kalender heißen und was in ihrer Beschreibung steht. Die
@@ -117,7 +117,7 @@
       >
       <div id="rules"></div>
       <button type="button" id="addRule" class="secondary">Regel hinzufügen</button>
-      <div id="shiftCodes" class="spaced"></div>
+      <div id="shiftCodes" class="spaced" data-roster="any"></div>
     </section>
     <details class="panel" id="advanced"
       ><summary>Erweiterte Einstellungen</summary><div class="grid" id="advancedSettings"></div
@@ -127,16 +127,14 @@
       <button type="button" id="preview" class="secondary">Vorschau prüfen</button>
       <button type="button" id="annualOpenSettings" class="secondary">Jahresübersicht</button>
       <button type="button" id="stop" class="secondary">Pausieren</button>
+      <button type="button" id="enable" class="secondary">Synchronisierung aktivieren</button>
     </div>
-    <div class="savebar">
+    <div class="savebar" id="savebar" hidden>
       <div class="savebar-status">
         <div id="message" role="status" aria-live="polite"></div>
-        <p id="dirtyHint" class="muted">Alle Änderungen gespeichert.</p>
+        <p id="dirtyHint" class="muted"></p>
       </div>
-      <div class="actions">
-        <button type="submit">Einstellungen speichern</button>
-        <button type="button" id="enable" class="secondary">Synchronisierung aktivieren</button>
-      </div>
+      <button type="submit" id="save">Einstellungen speichern</button>
     </div>
     <details class="danger"
       ><summary class="muted">Verbindung entfernen</summary>

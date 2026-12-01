@@ -61,7 +61,10 @@ async function open(settings={}, viewport={width:1120,height:950}, syncDelay=0,e
 }
 
 async function save(page) {
-  await page.getByRole('button',{name:'Einstellungen speichern',exact:true}).click();
+  // The save bar only exists while something is unsaved; touching a field is enough.
+  const button=page.getByRole('button',{name:'Einstellungen speichern',exact:true});
+  if(!(await button.isVisible()))await page.locator('[data-preference="howFrequent"]').dispatchEvent('change');
+  await button.click();
   await page.getByText('Einstellungen gespeichert.',{exact:true}).waitFor();
 }
 
@@ -99,11 +102,11 @@ test('manual synchronization shows live server progress and finishes the progres
     await page.getByText('Dienstplan: Termine verarbeiten',{exact:true}).waitFor();
     assert.equal(await page.getByRole('progressbar').getAttribute('max'),'7');
     assert.equal(await page.getByRole('progressbar').getAttribute('value'),'3');
-    assert.equal(await page.getByRole('button',{name:'Einstellungen speichern',exact:true}).isDisabled(),true);
+    assert.equal(await page.locator('#preview').isDisabled(),true);
     releaseSync();
     await page.getByText('Synchronisierung abgeschlossen',{exact:true}).waitFor();
     assert.equal(await page.getByRole('progressbar').getAttribute('value'),'1');
-    assert.equal(await page.getByRole('button',{name:'Einstellungen speichern',exact:true}).isDisabled(),false);
+    assert.equal(await page.locator('#preview').isDisabled(),false);
     assert.ok(calls.includes('getSyncProgress'));
   }finally{releaseSync();await page.close();}
 });
@@ -1089,6 +1092,42 @@ test('the source list starts closed, names its sources and calendars, and opens 
     assert.equal(await page.locator('#sourcesPanel').evaluate(node=>node.open),true,'the jump button opens it');
     await page.getByRole('button',{name:'Quelle hinzufügen',exact:true}).click();
     assert.match(await page.locator('#sourcesSummary').textContent(),/^4 Quellen/);
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
+});
+
+test('the save bar appears only with unsaved changes or a message, and roster settings only with a roster',async()=>{
+  const {page,app,errors}=await open({sourceCalendars:[['ROSTER','Dienstplan','5']]});
+  try {
+    const bar=page.locator('#savebar'),button=page.getByRole('button',{name:'Einstellungen speichern',exact:true});
+    assert.equal(await bar.isVisible(),false,'nothing to save right after loading');
+    assert.equal(await page.getByText('Eigenen Dienstplan übernehmen').count(),0,'the source list alone decides');
+    const roster=['#sectionConnection','#sectionContent','#templates','#shiftCodes','label:has([data-preference="rosterTimeZone"])'];
+    for(const selector of roster)assert.equal(await page.locator(selector).isVisible(),true,selector);
+    // Without a roster among the sources its settings and their navigation entries go.
+    const kind=page.locator('[data-source-row]').first().getByLabel('Quelle',{exact:true});
+    await kind.selectOption('ICS');
+    for(const selector of roster)assert.equal(await page.locator(selector).isVisible(),false,selector);
+    assert.deepEqual(await page.locator('#sectionNav button:visible').allTextContents(),['Quellen','Zeitplan','Termine','Ausblenden','Erweitert']);
+    await page.locator('#advanced > summary').click();
+    assert.equal(await page.locator('label:has([data-preference="rosterUrl"])').isVisible(),false);
+    assert.equal(await page.locator('label:has([data-preference="showSkipMessage"])').isVisible(),true);
+    assert.equal(await bar.isVisible(),true);assert.equal(await button.isVisible(),true);
+    assert.equal(await page.locator('#dirtyHint').textContent(),'Änderungen noch nicht gespeichert.');
+    // Another person's roster brings back what applies to it, but not the own-roster options.
+    await kind.selectOption('TEAM_ROSTER');
+    assert.equal(await page.locator('#templates').isVisible(),true);assert.equal(await page.locator('#sectionConnection').isVisible(),true);
+    assert.equal(await page.locator('#sectionContent').isVisible(),false);
+    await kind.selectOption('ROSTER');
+    await save(page);
+    assert.equal(await button.isVisible(),false,'saved: only the confirmation remains');
+    assert.equal(await bar.isVisible(),true);
+    await page.locator('[data-preference="onlyFutureEvents"]').check();
+    assert.equal(await page.locator('#message').textContent(),'');assert.equal(await button.isVisible(),true);
+    await save(page);
+    await page.evaluate(()=>{$('message').textContent='';updateSavebar();});
+    assert.equal(await bar.isVisible(),false,'once the confirmation is gone, so is the bar');
+    assert.equal(JSON.parse(app.users.get(alice).get('preferences')).onlyFutureEvents,true);
     assert.deepEqual(errors,[]);
   } finally {await page.close();}
 });
