@@ -83,13 +83,6 @@ var templatePlaceholders = [
     lines: true
   },
   {
-    name: "anschluss",
-    group: "Notizen",
-    text: "Folgedienste",
-    example: [],
-    list: true
-  },
-  {
     name: "hinweis",
     group: "Notizen",
     text: "Hinweise der App",
@@ -121,7 +114,7 @@ function descriptionTemplateWith_(crew) {
         return templateCrewLines[name];
       })
     )
-    .concat(["[Anschluss: {anschluss}]", "{hinweis}"])
+    .concat(["{hinweis}"])
     .join("\n");
 }
 
@@ -132,7 +125,7 @@ var templateDefaults = {
 };
 
 /** Placeholders that existed once. Saved templates lose them, see withoutRetiredPlaceholders_. */
-var retiredTemplatePlaceholders = ["tagesbemerkung"];
+var retiredTemplatePlaceholders = ["tagesbemerkung", "anschluss"];
 
 /**
  * A saved template without retired placeholders: a bracketed part or a line that held
@@ -141,20 +134,22 @@ var retiredTemplatePlaceholders = ["tagesbemerkung"];
 function withoutRetiredPlaceholders_(template) {
   var text = String(template);
   retiredTemplatePlaceholders.forEach(function (name) {
-    var token = "{" + name + "}";
-    if (text.indexOf(token) == -1) return;
+    // However it was written: {Anschluss}, {anschluss:einzeln}, {anschluss|–}.
+    var token = "\\{" + name + "(?::[^{}|\\s]*)?(?:\\|[^{}]*)?\\}",
+      used = new RegExp(token, "i");
+    if (!used.test(text)) return;
+    var separators = "[\\s·•|/\\\\,;+\\-–—]*";
     text = text
       .split("\n")
       .map(function (line) {
-        if (line.indexOf(token) == -1) return line;
-        var separators = "[\\s·•|/\\\\,;+\\-–—]*";
+        if (!used.test(line)) return line;
         var rest = line
           .replace(/\[[^[\]]*\]/g, function (part) {
-            return part.indexOf(token) == -1 ? part : "";
+            return used.test(part) ? "" : part;
           })
           // Separators beside it go too: all at either end of the line, else one side.
           .replace(
-            new RegExp("(^|" + separators + ")\\{" + name + "\\}(" + separators + ")", "g"),
+            new RegExp("(^|" + separators + ")" + token + "(" + separators + ")", "gi"),
             function (found, before, after, offset, whole) {
               var atStart = offset == 0,
                 atEnd = offset + found.length == whole.length;

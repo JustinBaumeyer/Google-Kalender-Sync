@@ -38,9 +38,9 @@ nicht für Abwesenheiten, Einsatzwünsche oder Kalender-Abos.
 
 | Schreibweise | Wirkung |
 | --- | --- |
-| `{code}` | Setzt einen Wert ein. Es gibt `{code}`, `{arbeitsplatz}`, `{rolle}`, `{name}`, `{typ}`, `{person}`, `{datum}`, `{wochentag}`, `{beginn}`, `{ende}`, `{dauer}`, `{team}`, `{ablösung}`, `{übernahme}`, `{bemerkung}`, `{anschluss}` und `{hinweis}`. Groß- und Kleinschreibung ist egal, Umlaute dürfen ausgeschrieben werden (`{abloesung}`). |
+| `{code}` | Setzt einen Wert ein. Es gibt `{code}`, `{arbeitsplatz}`, `{rolle}`, `{name}`, `{typ}`, `{person}`, `{datum}`, `{wochentag}`, `{beginn}`, `{ende}`, `{dauer}`, `{team}`, `{ablösung}`, `{übernahme}`, `{bemerkung}` und `{hinweis}`. Groß- und Kleinschreibung ist egal, Umlaute dürfen ausgeschrieben werden (`{abloesung}`). |
 | `{rolle\|ohne Rolle}` | Ersatztext, wenn der Wert leer ist. |
-| `{team:einzeln}` | Die Zeile wird je Eintrag einmal geschrieben. Für `{team}`, `{ablösung}`, `{übernahme}`, `{bemerkung}`, `{anschluss}` und `{hinweis}`. |
+| `{team:einzeln}` | Die Zeile wird je Eintrag einmal geschrieben. Für `{team}`, `{ablösung}`, `{übernahme}`, `{bemerkung}` und `{hinweis}`. |
 | `{team:anzahl}` | Zahl der Einträge; ohne Einträge leer. |
 | `{datum:kurz}`, `{wochentag:kurz}` | „20.11.“ statt „20.11.2026“, „Fr“ statt „Freitag“. |
 | `[Team: {team}]` | Optionaler Teil: entfällt, solange alle Platzhalter darin leer sind. Klammern lassen sich schachteln; ohne Platzhalter bleiben sie Text. |

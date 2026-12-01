@@ -77,9 +77,8 @@ function parseShiftToCal_(shift, legend, teamIndex) {
  * one ends because of transfer/driving time, or a chain of back-to-back
  * on-call days. Works across day and month boundaries. Matching by shift code
  * (not full title) means a relocated continuation at another workplace still
- * merges; the first segment's title wins and a differing later title is kept
- * as an "Anschluss:" description line. The merged block spans from the first
- * start to the latest end; description lines are unioned and the duration is
+ * merges; the first segment's title wins. The merged block spans from the first
+ * start to the latest end; remarks and team are unioned and the duration is
  * recomputed when rendering. Disabled via the consolidateEvents setting.
  *
  * @param {Array.<Object>} blocks - Blocks from parseShiftToCal_, any order.
@@ -107,9 +106,6 @@ function consolidateShiftBlocks_(blocks) {
         prev.end = block.end;
         prev.fields.ablösung = block.fields.ablösung.slice();
       }
-      // Times and crews would make every title differ, so the follow-up is named without them.
-      var title = shiftBlockTitle_(block, true);
-      if (title != shiftBlockTitle_(prev, true)) addUnique_(prev.fields.anschluss, title);
       shiftMergedFields.forEach(function (name) {
         block.fields[name].forEach(function (value) {
           addUnique_(prev.fields[name], value);
@@ -124,7 +120,7 @@ function consolidateShiftBlocks_(blocks) {
 }
 
 /** Fields that collect several values; consolidated blocks keep each value once. */
-var shiftMergedFields = ["bemerkung", "team", "anschluss", "hinweis"];
+var shiftMergedFields = ["bemerkung", "team", "hinweis"];
 
 function addUnique_(list, value) {
   if (value && list.indexOf(value) == -1) list.push(value);
@@ -164,7 +160,6 @@ function shiftBlock_(duty) {
       team: list(crew.team),
       ablösung: list(crew.ablösung),
       übernahme: list(crew.übernahme),
-      anschluss: [],
       hinweis: list(duty.hinweis)
     }
   };
@@ -182,13 +177,10 @@ var shiftWeekdays = [
 
 /**
  * What the templates can insert for a block. Lists stay lists, so a template can
- * count them or write one line per entry. Without times (`timeless`) the values
- * describe the duty itself, not when it takes place.
+ * count them or write one line per entry.
  */
-function shiftTemplateValues_(block, timeless) {
+function shiftTemplateValues_(block) {
   var values = Object.assign({}, block.fields);
-  if (timeless)
-    return Object.assign(values, { team: [], ablösung: [], übernahme: [], anschluss: [] });
   var zone = rosterZone_();
   var day = block.start ? Utilities.formatDate(block.start, zone, "yyyy-MM-dd") : block.day;
   if (day) {
@@ -208,9 +200,9 @@ function shiftTemplateValues_(block, timeless) {
 }
 
 /** The title from the person's template; provisional duties always say so first. */
-function shiftBlockTitle_(block, timeless) {
+function shiftBlockTitle_(block) {
   var template = preference_(block.colleague ? "colleagueTitleTemplate" : "rosterTitleTemplate");
-  var title = renderTitleTemplate_(template, shiftTemplateValues_(block, timeless));
+  var title = renderTitleTemplate_(template, shiftTemplateValues_(block));
   return (block.tentative ? "Vorläufig: " : "") + (title || block.fields.code);
 }
 

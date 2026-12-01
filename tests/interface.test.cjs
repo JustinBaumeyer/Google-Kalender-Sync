@@ -243,6 +243,6 @@ test('an exported copy saved with a retired placeholder still imports, without t
   payload.settings.descriptionTemplate='{name}\n{typ}[ · {dauer}]\n{bemerkung}\n{tagesbemerkung}\n[Anschluss: {anschluss}]\n{hinweis}';
   const app=shared(),c=load(app,alice);
   const result=c.importLegacyCopy({code:'DPSYNC1.'+Buffer.from(JSON.stringify(payload)).toString('base64url')});
-  assert.equal(result.settings.descriptionTemplate,'{name}\n{typ}[ · {dauer}]\n{bemerkung}\n[Anschluss: {anschluss}]\n{hinweis}');
+  assert.equal(result.settings.descriptionTemplate,'{name}\n{typ}[ · {dauer}]\n{bemerkung}\n{hinweis}');
   assert.equal(JSON.parse(app.users.get(alice).get('preferences')).descriptionTemplate.includes('tagesbemerkung'),false);
 });
