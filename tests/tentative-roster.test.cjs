@@ -124,3 +124,18 @@ test('provisional events leave the calendar once the month is published, also th
   assert.equal(stored.some(event=>event.summary.startsWith('Vorläufig')),false,titles().join(' / '));
   assert.ok(stored.some(event=>event.summary=='IT | ITW'&&event.start.dateTime.startsWith('2026-12-20')&&!event.extendedProperties.private.tentative),'the duty with unchanged times keeps its event without the mark');
 });
+
+test('a run remembers the next own duty for the editor preview, in the account cache only',()=>{
+  const env=run({settings:{descriptionTemplate:'{name}\n[Team: {team}]'},now:'2026-11-11T09:00:00Z'}),{c}=env,store=new Map(),ttl=[];
+  c.CacheService={getUserCache:()=>({get:key=>store.get(key)??null,put:(key,value,seconds)=>{store.set(key,value);ttl.push(seconds);},remove:key=>store.delete(key),removeAll:()=>{}})};
+  env.feed();
+  const duty=c.readPreviewDuty_();
+  assert.equal(duty.values.code,'IT');assert.equal(duty.values.datum,'20.11.2026');assert.equal(duty.values.beginn,'08:00');
+  assert.equal(duty.tentative,false);
+  assert.deepEqual(JSON.parse(JSON.stringify(duty.crew)),{team:true,'ablösung':false,'übernahme':false});
+  assert.deepEqual(ttl,[21600]);
+  // A preview or connection test must not replace it with a duty that lacks its crew.
+  store.set('previewDuty','"kept"');c.teamCrewSuspended=true;env.feed();
+  assert.equal(store.get('previewDuty'),'"kept"');
+  assert.equal(c.readPreviewDuty_(),null,'anything that is not a duty is ignored');
+});

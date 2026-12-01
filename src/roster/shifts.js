@@ -199,6 +199,56 @@ function shiftTemplateValues_(block) {
   return values;
 }
 
+var previewDutyKey = "previewDuty";
+
+/**
+ * Keeps the next own duty for the preview of the template editor, in the account's own
+ * cache and for six hours at most: the editor then shows a real duty without asking the
+ * roster again. Crew lists are only filled for placeholders the templates used in this
+ * run, so `crew` says which of them are known.
+ */
+function rememberPreviewDuty_(blocks) {
+  var cache = annualCache_();
+  if (!cache || teamCrewSuspended) return;
+  var now = Date.now();
+  var own = blocks.filter(function (block) {
+    return block.start && !block.colleague;
+  });
+  var next =
+    own.filter(function (block) {
+      return block.end.getTime() > now;
+    })[0] || own[own.length - 1];
+  try {
+    if (!next) cache.remove(previewDutyKey);
+    else
+      cache.put(
+        previewDutyKey,
+        JSON.stringify({
+          tentative: !!next.tentative,
+          values: shiftTemplateValues_(next),
+          crew: {
+            team: teamCrewWanted_("team"),
+            ablösung: teamCrewWanted_("ablösung"),
+            übernahme: teamCrewWanted_("übernahme")
+          }
+        }),
+        21600
+      );
+  } catch (err) {
+    // The preview falls back to its examples.
+  }
+}
+
+function readPreviewDuty_() {
+  var cache = annualCache_();
+  try {
+    var duty = cache && JSON.parse(cache.get(previewDutyKey) || "null");
+    return duty && duty.values && typeof duty.values == "object" ? duty : null;
+  } catch (err) {
+    return null;
+  }
+}
+
 /** The title from the person's template; provisional duties always say so first. */
 function shiftBlockTitle_(block) {
   var template = preference_(block.colleague ? "colleagueTitleTemplate" : "rosterTitleTemplate");

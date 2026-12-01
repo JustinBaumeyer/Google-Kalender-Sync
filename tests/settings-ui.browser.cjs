@@ -90,8 +90,8 @@ test('German page round-trips legacy settings and regex rules without JSON field
     await page.evaluate(()=>action('getAppState',''));
     const original=server.getAppState().settings;
     assert.equal(await page.locator('html').getAttribute('lang'),'de');
-    // The description template is the only text box; no setting falls back to raw JSON.
-    assert.equal(await page.locator('textarea:not([readonly]):not([data-preference="descriptionTemplate"])').count(),0);
+    // The templates are the only text boxes; no setting falls back to raw JSON.
+    assert.equal(await page.locator('textarea:not([readonly]):not([data-preference$="Template"])').count(),0);
     assert.equal(await page.locator('[data-source-row]').count(),2);
     assert.equal(await page.locator('[data-rule-row]').count(),3);
     await save(page);
@@ -706,8 +706,8 @@ test('legend plan times keep consecutive colleague early duties separate with cr
     await row.getByRole('button',{name:'Suchen',exact:true}).click();
     await row.getByText('1 Treffer. Bitte die Person auswählen.',{exact:true}).waitFor();
     await row.getByLabel('Person auswählen',{exact:true}).selectOption('456');
-    await page.getByRole('button',{name:'+ Teampartner',exact:true}).click();
-    await page.getByRole('button',{name:'+ Ablösung',exact:true}).click();
+    await page.getByLabel('Zeile einfügen',{exact:true}).selectOption('team');
+    await page.getByLabel('Zeile einfügen',{exact:true}).selectOption('ablösung');
     await save(page);
     await page.locator('#sync').click();await page.getByText('Sync beendet.',{exact:true}).waitFor();
     assert.equal(writes.length,2);
@@ -830,6 +830,8 @@ function lowContrastText(minimum) {
   const failures=[];
   for(const element of document.querySelectorAll('body *')){
     if(!element.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})||element.closest(':disabled'))continue;
+    // A template field shows its text through the coloured layer beneath it, which is measured like any other text.
+    if(element.tagName==='TEXTAREA'&&element.closest('.template-input'))continue;
     const control=['INPUT','SELECT','TEXTAREA'].includes(element.tagName)&&element.type!=='checkbox';
     if(!control&&!Array.from(element.childNodes).some(node=>node.nodeType===3&&node.textContent.trim()))continue;
     const behind=backdrop(element),text=over(rgba(getComputedStyle(element).color),behind);
@@ -1024,17 +1026,29 @@ test('the template editor previews live, inserts placeholders, refuses typos and
     await page.getByRole('button',{name:'Einstellungen speichern',exact:true}).click();
     assert.match(await description.evaluate(control=>control.validationMessage),/^Unbekannter Platzhalter \{fahrzeug\}\./);
     await description.fill('{typ}');
-    await page.getByRole('button',{name:'+ Ablösung',exact:true}).click();
-    await page.getByRole('button',{name:'+ Ablösung',exact:true}).click();
+    await page.getByLabel('Zeile einfügen',{exact:true}).selectOption('ablösung');
+    await page.getByLabel('Zeile einfügen',{exact:true}).selectOption('ablösung');
     assert.equal(await description.inputValue(),'{typ}\n[Ablösung: {ablösung}]','a crew line is added once');
+    // A ready-made line goes below the line the caret is in, not to the end.
+    await description.fill('{name}\n{typ}\n{hinweis}');await description.evaluate(control=>control.setSelectionRange(3,3));
+    await page.getByLabel('Zeile einfügen',{exact:true}).selectOption('team');
+    assert.equal(await description.inputValue(),'{name}\n[Team: {team}]\n{typ}\n{hinweis}');
     await description.fill('[Ich löse ab: {übernahme}]');
     assert.equal(await card.locator('.event-card-description').textContent(),'Ich löse ab: Lena Probe');
     await save(page);
     const saved=JSON.parse(app.users.get(alice).get('preferences'));
     assert.equal(saved.rosterTitleTemplate,'{code} ab {beginn}');
     assert.equal(saved.descriptionTemplate,'[Ich löse ab: {übernahme}]');
+    // Restoring the defaults can be taken back, until something is typed.
+    const undo=page.getByRole('button',{name:'Rückgängig',exact:true});
+    assert.equal(await undo.isVisible(),false);
     await page.getByRole('button',{name:'Standard wiederherstellen',exact:true}).click();
     assert.equal(await card.locator('.event-card-title').textContent(),'ITW | ITW Aachen (Notfallsanitäter)');
+    await undo.click();
+    assert.equal(await title.inputValue(),'{code} ab {beginn}');assert.equal(await description.inputValue(),'[Ich löse ab: {übernahme}]');
+    assert.equal(await undo.isVisible(),false);
+    await page.getByRole('button',{name:'Standard wiederherstellen',exact:true}).click();await title.pressSequentially(' ');
+    assert.equal(await undo.isVisible(),false);
     assert.deepEqual(errors,[]);
   } finally {await page.close();}
 });
@@ -1180,6 +1194,43 @@ test('the save bar appears only with unsaved changes or a message, and roster se
     await page.evaluate(()=>{$('message').textContent='';updateSavebar();});
     assert.equal(await bar.isVisible(),false,'once the confirmation is gone, so is the bar');
     assert.equal(JSON.parse(app.users.get(alice).get('preferences')).onlyFutureEvents,true);
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
+});
+
+test('the template fields mark their parts in place and preview the duty the last run saw',async()=>{
+  const app=shared(),server=load(app,alice),store=new Map();
+  // What a run leaves in the account's own cache: the next duty, with the crew it worked out.
+  store.set('previewDuty',JSON.stringify({tentative:false,crew:{team:true,ablösung:false,übernahme:false},values:{code:'ITN',arbeitsplatz:'ITW Aachen',rolle:'',name:'ITW werktags Nacht',typ:'Nachtdienst',person:'',bemerkung:[],team:['Max Mustermann'],ablösung:[],übernahme:[],hinweis:[],datum:'03.12.2026','datum:kurz':'03.12.',wochentag:'Donnerstag','wochentag:kurz':'Do',beginn:'16:00',ende:'07:30',dauer:'15h30'}}));
+  const cache={getUserCache:()=>({get:key=>store.get(key)??null,put:(key,value)=>store.set(key,value),remove:key=>store.delete(key),removeAll:()=>{}}),getScriptCache:()=>({get:()=>null,put(){},remove(){}})};
+  server.CacheService=cache;
+  const {page,server:pageServer,errors}=await open({sourceCalendars:[['ROSTER','Dienstplan','5']]},{width:1120,height:950},0,app);
+  try {
+    pageServer.CacheService=cache;await page.evaluate(()=>action('getAppState',''));
+    await realUi(page);await page.locator('#tab-templates').click();
+    const description=page.getByRole('textbox',{name:'Beschreibung',exact:true}),card=page.locator('#templatePreview .event-card');
+    assert.deepEqual(await page.locator('#templateExample option').allTextContents().then(list=>list.slice(0,2)),['Mein nächster Dienst','Eigener Dienst']);
+    assert.equal(await card.locator('.event-card-title').textContent(),'ITN | ITW Aachen');
+    assert.equal(await card.locator('.event-card-when').textContent(),'Donnerstag, 03.12.2026 · 16:00–07:30');
+    // The team was worked out in that run, the relief was not: the preview says so instead of showing nothing.
+    await description.fill('[Team: {team}]\n[Ablösung: {ablösung}]');
+    assert.equal(await card.locator('.event-card-description').textContent(),'Team: Max Mustermann');
+    assert.match(await page.locator('#templatePreview .template-notes').textContent(),/^\{ablösung\} erscheint hier erst nach dem nächsten Lauf/);
+    // The coloured copy under the field always holds the same text and marks what is wrong.
+    await description.fill('**{name}**\n- {team:einzeln}\n{teem} \\[x\\]');
+    const layer=page.locator('#template-descriptionTemplate').locator('xpath=preceding-sibling::pre');
+    assert.equal(await layer.textContent(),'**{name}**\n- {team:einzeln}\n{teem} \\[x\\]\n');
+    assert.deepEqual(await layer.locator('.tpl-value').allTextContents(),['{name}','{team:einzeln}','{teem}']);
+    assert.deepEqual(await layer.locator('.tpl-bad').allTextContents(),['{teem}']);
+    assert.deepEqual(await layer.locator('.tpl-mark').allTextContents(),['**','**','- ','\\[','\\]']);
+    // Both layers set the text identically, so every letter sits on its coloured copy.
+    assert.deepEqual(await description.evaluate(control=>{const a=getComputedStyle(control),b=getComputedStyle(control.previousElementSibling);
+      return ['fontFamily','fontSize','lineHeight','letterSpacing','paddingTop','paddingLeft','paddingRight','borderTopWidth','whiteSpace','overflowWrap'].filter(name=>a[name]!==b[name]);}),[]);
+    assert.equal(await description.evaluate(control=>control.scrollHeight<=control.clientHeight+2),true,'the field grows instead of scrolling');
+    // A title stays one line.
+    const title=page.getByRole('textbox',{name:'Titel eigener Dienste',exact:true});
+    await title.click();await title.press('End');await title.press('Enter');await title.pressSequentially('x');
+    assert.equal((await title.inputValue()).includes('\n'),false);
     assert.deepEqual(errors,[]);
   } finally {await page.close();}
 });

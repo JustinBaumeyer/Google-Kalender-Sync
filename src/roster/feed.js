@@ -183,7 +183,9 @@ function getRosterICal_(skipTokenRefresh) {
     }
 
     //------------------------ Emit (consolidated) shift events ------------------------
-    consolidateShiftBlocks_(allShiftBlocks).forEach((block) => {
+    var consolidated = consolidateShiftBlocks_(allShiftBlocks);
+    rememberPreviewDuty_(consolidated);
+    consolidated.forEach((block) => {
       icsContent += shiftBlockToICal_(block);
     });
 

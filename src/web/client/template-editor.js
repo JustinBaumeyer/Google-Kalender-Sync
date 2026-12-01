@@ -59,6 +59,16 @@ function templateLinesToDom(lines) {
 function renderTemplateEditor() {
   const controls = {},
     examples = templateExamples_();
+  // The duty the last run saw comes first: a real one says more than an invented one.
+  const real = current.previewDuty;
+  if (real)
+    examples.unshift({
+      id: "real",
+      title: "Mein nächster Dienst",
+      tentative: real.tentative,
+      values: real.values,
+      crew: real.crew || {}
+    });
   let target = null,
     example = examples[0];
   const fields = [
@@ -128,13 +138,32 @@ function renderTemplateEditor() {
       element("strong", (example.tentative ? "Vorläufig: " : "") + title, "event-card-title"),
       element(
         "span",
-        "Freitag, 20. November 2026 · " +
+        [values.wochentag, values.datum].filter(Boolean).join(", ") +
+          " · " +
           (values.beginn ? values.beginn + "–" + values.ende : "ganztägig"),
         "event-card-when"
       ),
       description
     );
     if (!rendered.lines.length) description.append(element("span", "Keine Beschreibung", "muted"));
+    // A real duty only knows the crew the templates asked for when it was read.
+    const unknown = ["team", "ablösung", "übernahme"].filter(
+      (name) =>
+        example.crew &&
+        !example.crew[name] &&
+        fields.some((item) =>
+          templateUsesPlaceholder_(controls[item.name].value, name, markdown(item.name))
+        )
+    );
+    if (unknown.length)
+      notes.append(
+        element(
+          "p",
+          unknown.map((name) => "{" + name + "}").join(", ") +
+            " erscheint hier erst nach dem nächsten Lauf mit dieser Vorlage.",
+          "muted"
+        )
+      );
     if (rendered.formatted)
       notes.append(
         element(
@@ -143,6 +172,48 @@ function renderTemplateEditor() {
           "muted"
         )
       );
+  };
+
+  // ---------- Highlighting ----------
+  /**
+   * The text of a field with its parts marked: placeholders, optional parts and
+   * formatting marks, and placeholders that do not exist. It is painted under the
+   * field, whose own letters are transparent, so both always show the same text.
+   */
+  const highlight = (control, layer) => {
+    const formatted = markdown(control.dataset.preference),
+      token = /(\\[^\p{L}\p{N}\s])|(\{[^{}|:\s]*(?::[^{}|\s]*)?(?:\|[^{}]*)?\})|([[\]])|(\*\*)/gu;
+    layer.replaceChildren();
+    control.value.split("\n").forEach((line, index) => {
+      if (index) layer.append("\n");
+      let rest = line;
+      const marker = formatted && /^\s*(?:#{1,3}|[-*•]|\d{1,3}[.)])\s+(?=\S)/.exec(line);
+      if (marker && !/^[\s\-–—_=*~·•|#+.]*$/.test(line)) {
+        layer.append(element("span", marker[0], "tpl-mark"));
+        rest = line.slice(marker[0].length);
+      }
+      let last = 0,
+        match;
+      token.lastIndex = 0;
+      while ((match = token.exec(rest))) {
+        layer.append(rest.slice(last, match.index));
+        const kind = match[2]
+          ? templateProblems_(match[2], formatted).length
+            ? "tpl-value tpl-bad"
+            : "tpl-value"
+          : match[4] && !formatted
+            ? ""
+            : "tpl-mark";
+        layer.append(kind ? element("span", match[0], kind) : match[0]);
+        last = token.lastIndex;
+      }
+      layer.append(rest.slice(last));
+    });
+    // A last empty line needs something to stand on.
+    layer.append("\n");
+    // The field grows with its text, so the two layers never scroll apart.
+    control.style.height = "auto";
+    control.style.height = control.scrollHeight + 2 + "px";
   };
 
   // ---------- Suggestions while typing ----------
@@ -182,8 +253,9 @@ function renderTemplateEditor() {
     suggestions.hidden = !offered.length;
     if (offered.length) {
       // Directly under the field, above whatever follows it.
-      control.after(suggestions);
-      suggestions.style.top = control.offsetTop + control.offsetHeight + 4 + "px";
+      const frame = control.parentElement;
+      frame.after(suggestions);
+      suggestions.style.top = frame.offsetTop + frame.offsetHeight + 4 + "px";
       control.setAttribute("aria-activedescendant", "templateSuggestion" + active);
     }
   };
@@ -229,27 +301,30 @@ function renderTemplateEditor() {
   fields.forEach((item) => {
     const wrapper = element("div", undefined, "template-field"),
       label = element("label", item.title),
-      control = markdown(item.name) ? element("textarea") : input("text");
+      frame = element("div", undefined, "template-input"),
+      layer = element("pre", undefined, "template-highlight"),
+      control = element("textarea");
     control.id = "template-" + item.name;
     label.htmlFor = control.id;
+    layer.setAttribute("aria-hidden", "true");
     control.value = current.settings[item.name];
+    control.rows = markdown(item.name) ? 8 : 1;
     control.spellcheck = false;
     control.autocomplete = "off";
+    control.setAttribute("autocapitalize", "off");
     control.dataset.preference = item.name;
     control.setAttribute("aria-autocomplete", "list");
     control.setAttribute("aria-controls", suggestions.id);
     wrapper.append(label);
     if (markdown(item.name)) {
-      control.rows = 9;
+      frame.classList.add("with-toolbar");
       const toolbar = element("div", undefined, "template-toolbar");
       toolbar.setAttribute("role", "toolbar");
       toolbar.setAttribute("aria-label", "Beschreibung formatieren");
-      const tool = (text, title, run, className, label) => {
+      const tool = (text, title, run, className) => {
         const button = element("button", text, "secondary" + (className ? " " + className : ""));
         button.type = "button";
         button.title = title;
-        // A single letter needs a spoken name; the other buttons say what they do.
-        if (label) button.setAttribute("aria-label", label);
         button.addEventListener("mousedown", (event) => event.preventDefault());
         button.onclick = run;
         toolbar.append(button);
@@ -258,9 +333,9 @@ function renderTemplateEditor() {
         const chosen = control.value.slice(control.selectionStart, control.selectionEnd) || filler;
         insert(control, before + chosen + after, [before.length, before.length + chosen.length]);
       };
-      tool("F", "Fett: **Text**", wrap("**", "**", "Text"), "tool-bold", "Fett");
-      tool("K", "Kursiv: *Text*", wrap("*", "*", "Text"), "tool-italic", "Kursiv");
-      tool("• Liste", "Liste: Zeilen mit „- “ beginnen", () => {
+      tool("Fett", "**Text**", wrap("**", "**", "Text"), "tool-bold");
+      tool("Kursiv", "*Text*", wrap("*", "*", "Text"), "tool-italic");
+      tool("Liste", "Zeilen mit „- “ beginnen", () => {
         const from = control.value.lastIndexOf("\n", control.selectionStart - 1) + 1,
           to = control.selectionEnd;
         const lines = control.value.slice(from, to).split("\n");
@@ -268,25 +343,36 @@ function renderTemplateEditor() {
         insert(control, lines.map((line) => (/^\s*- /.test(line) ? line : "- " + line)).join("\n"));
       });
       tool(
-        "[ ] Optional",
-        "Optionaler Teil: entfällt, solange seine Platzhalter leer sind",
+        "Optional",
+        "[ … ] entfällt, solange seine Platzhalter leer sind",
         wrap("[", "]", "Team: {team}")
       );
-      toolbar.append(element("span", undefined, "template-toolbar-gap"));
-      [
-        ["team", "Teampartner"],
-        ["ablösung", "Ablösung"],
-        ["übernahme", "Übernahme"]
-      ].forEach(([name, title]) =>
-        tool("+ " + title, "Zeile für " + title + " anfügen", () => {
-          if (!templateUsesPlaceholder_(control.value, name, true))
-            control.value = control.value.replace(/\n*$/, "") + "\n" + templateCrewLines[name];
-          changed(control);
-        })
+      // Ready-made lines go below the line the caret is in.
+      const lines = select(
+        [
+          ["", "Zeile einfügen …"],
+          ["team", "Teampartner"],
+          ["ablösung", "Ablösung"],
+          ["übernahme", "Übernahme"]
+        ],
+        ""
       );
+      lines.setAttribute("aria-label", "Zeile einfügen");
+      lines.onchange = () => {
+        const name = lines.value;
+        lines.value = "";
+        if (!name || templateUsesPlaceholder_(control.value, name, true)) return;
+        const caret = target === control ? control.selectionEnd : control.value.length,
+          end = control.value.indexOf("\n", caret),
+          at = end === -1 ? control.value.length : end;
+        control.setSelectionRange(at, at);
+        insert(control, (control.value.trim() ? "\n" : "") + templateCrewLines[name]);
+      };
+      toolbar.append(lines);
       wrapper.append(toolbar);
     }
-    wrapper.append(control);
+    frame.append(layer, control);
+    wrapper.append(frame);
     box.append(wrapper);
     controls[item.name] = control;
     control.addEventListener("focus", () => {
@@ -296,7 +382,7 @@ function renderTemplateEditor() {
         item.name === "colleagueTitleTemplate"
           ? "colleague"
           : item.name === "rosterTitleTemplate" && example.colleague
-            ? "own"
+            ? examples[0].id
             : example.id;
       if (wanted !== example.id) {
         picker.value = wanted;
@@ -304,13 +390,24 @@ function renderTemplateEditor() {
       }
     });
     control.addEventListener("input", () => {
+      // A title is one line.
+      if (!markdown(item.name) && control.value.includes("\n")) {
+        const caret = control.selectionStart;
+        control.value = control.value.replace(/\n/g, " ");
+        control.setSelectionRange(caret, caret);
+      }
+      highlight(control, layer);
       update();
       suggest(control);
+      undo.hidden = true;
     });
     control.addEventListener("click", () => suggest(control));
     control.addEventListener("blur", closeSuggestions);
     control.addEventListener("keydown", (event) => {
-      if (suggestions.hidden) return;
+      if (suggestions.hidden) {
+        if (event.key === "Enter" && !markdown(item.name)) event.preventDefault();
+        return;
+      }
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         active = (active + (event.key === "ArrowDown" ? 1 : offered.length - 1)) % offered.length;
         paint(control);
@@ -377,12 +474,32 @@ function renderTemplateEditor() {
     guide.append(row);
   });
 
-  $("resetTemplates").onclick = () => {
+  // Restoring the defaults can be taken back until the next keystroke.
+  const undo = $("undoTemplates");
+  let before = null;
+  const setAll = (values) => {
     fields.forEach((item) => {
-      controls[item.name].value = templateDefaults[item.name];
+      controls[item.name].value = values[item.name];
       changed(controls[item.name]);
     });
     closeSuggestions();
   };
+  $("resetTemplates").onclick = () => {
+    before = Object.fromEntries(fields.map((item) => [item.name, controls[item.name].value]));
+    setAll(templateDefaults);
+    undo.hidden = fields.every((item) => before[item.name] === templateDefaults[item.name]);
+  };
+  undo.onclick = () => {
+    setAll(before);
+    undo.hidden = true;
+  };
+  undo.hidden = true;
+  // Sizes are only known once the fields are on the page and their tab is shown.
+  const paintAll = () =>
+    fields.forEach((item) =>
+      highlight(controls[item.name], controls[item.name].previousElementSibling)
+    );
+  paintAll();
+  new ResizeObserver(paintAll).observe(box);
   update();
 }

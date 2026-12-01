@@ -74,8 +74,14 @@ Die Beschreibung versteht etwas Markdown: `**fett**`, `*kursiv*` oder `_kursiv_`
 - Werte aus dem Dienstplan werden nie als Formatierung gelesen: Steht in einer Bemerkung
   `**wichtig**` oder `<b>`, erscheint genau das.
 - Als Link gelten nur Adressen mit `https://`, `http://`, `mailto:` oder `tel:`.
-- Die Vorschau zeigt den Termin für fünf Beispieldienste, etwa ohne Team, vorläufig oder für eine
-  andere Person. **Standard wiederherstellen** setzt die ursprünglichen Vorlagen wieder ein.
+- Die Vorschau zeigt zuerst **Mein nächster Dienst**: den Dienst, den der letzte Lauf gesehen hat.
+  Er liegt bis zu sechs Stunden im Zwischenspeicher des eigenen Kontos, der Dienstplan wird dafür
+  nicht erneut abgefragt. Daneben gibt es fünf Beispieldienste, etwa ohne Team, vorläufig oder für
+  eine andere Person.
+- Im Textfeld sind Platzhalter, optionale Teile und Formatierungszeichen farbig markiert; ein
+  unbekannter Platzhalter ist an Ort und Stelle rot unterstrichen.
+- **Standard wiederherstellen** setzt die ursprünglichen Vorlagen wieder ein und lässt sich bis zur
+  nächsten Eingabe rückgängig machen.
 
 Die Standardbeschreibung enthält keine Teamzeilen; **+ Teampartner**, **+ Ablösung** und
 **+ Übernahme** fügen sie mit einem Klick hinzu. Wer bis Version 32 die Schalter „Teampartner

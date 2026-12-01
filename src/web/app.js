@@ -103,6 +103,7 @@ function getAppState() {
     history: readSyncHistory_(saved),
     stalled: syncLooksStalled_(saved, enabled, progress, settings.howFrequent),
     availableVersion: isOwner && availableVersion > version ? availableVersion : null,
+    previewDuty: readPreviewDuty_(),
     links: { site: publicSiteUrl, privacy: publicSiteUrl + "datenschutz.html" }
   };
 }
@@ -160,6 +161,7 @@ function disconnectApp() {
   requireWebUser_();
   withUserLock_("Eine Synchronisierung läuft. Bitte danach erneut versuchen", function () {
     clearAnnualRosterCache_();
+    if (annualCache_()) annualCache_().remove(previewDutyKey);
     userPrp.deleteAllProperties();
     deleteAllTriggers_();
     deleteAccountHealth_();
