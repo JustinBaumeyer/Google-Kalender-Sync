@@ -21,11 +21,23 @@ festlegen.
 Sie gelten für Dienste aus dem eigenen Dienstplan, vorläufige Dienste und Dienstpläne anderer Personen,
 nicht für Abwesenheiten, Einsatzwünsche oder Kalender-Abos.
 
-- `{name}` setzt einen Wert ein: `{code}`, `{arbeitsplatz}`, `{rolle}`, `{name}`, `{typ}`,
-  `{beginn}`, `{ende}`, `{dauer}`, `{person}`, `{bemerkung}`, `{team}`,
-  `{ablösung}`, `{übernahme}`, `{anschluss}` und `{hinweis}`.
-- Ein Teil in eckigen Klammern entfällt, wenn alle Platzhalter darin leer sind:
-  `[Team: {team}]` verschwindet ohne Teampartner. Eckige Klammern ohne Platzhalter bleiben Text.
+**Platzhalter**
+
+| Schreibweise | Wirkung |
+| --- | --- |
+| `{code}` | Setzt einen Wert ein. Es gibt `{code}`, `{arbeitsplatz}`, `{rolle}`, `{name}`, `{typ}`, `{person}`, `{datum}`, `{wochentag}`, `{beginn}`, `{ende}`, `{dauer}`, `{team}`, `{ablösung}`, `{übernahme}`, `{bemerkung}`, `{anschluss}` und `{hinweis}`. Groß- und Kleinschreibung ist egal, Umlaute dürfen ausgeschrieben werden (`{abloesung}`). |
+| `{rolle\|ohne Rolle}` | Ersatztext, wenn der Wert leer ist. |
+| `{team:einzeln}` | Die Zeile wird je Eintrag einmal geschrieben. Für `{team}`, `{ablösung}`, `{übernahme}`, `{bemerkung}`, `{anschluss}` und `{hinweis}`. |
+| `{team:anzahl}` | Zahl der Einträge; ohne Einträge leer. |
+| `{datum:kurz}`, `{wochentag:kurz}` | „20.11.“ statt „20.11.2026“, „Fr“ statt „Freitag“. |
+| `[Team: {team}]` | Optionaler Teil: entfällt, solange alle Platzhalter darin leer sind. Klammern lassen sich schachteln; ohne Platzhalter bleiben sie Text. |
+| `\[`, `\{`, `\*` | Das Zeichen selbst. |
+
+Im Editor erscheinen Vorschläge, sobald `{` getippt wird. Ein Tippfehler wird mit dem
+nächstliegenden Platzhalter gemeldet („Meintest du {team}?“) und beim Speichern abgelehnt.
+
+**Leere Werte räumen hinter sich auf**
+
 - Trennzeichen wie `·`, `|`, `–`, `/` oder `,` neben einem leeren Platzhalter entfallen mit ihm:
   `{team} · {ablösung}` ergibt ohne Team nur die Ablösung, `{a} · {b} · {c}` ohne b „A · C“.
   Zwischen zwei Werten bleibt genau ein Trennzeichen; Text mit Wörtern bleibt immer stehen.
@@ -33,9 +45,24 @@ nicht für Abwesenheiten, Einsatzwünsche oder Kalender-Abos.
 - Trennlinien wie `-----`, `=====` oder Leerzeilen neben einem entfallenen Teil entfallen mit ihm:
   am Anfang oder Ende ganz, zwischen zwei verbleibenden Teilen bleibt eine. Zwischen zwei
   gefüllten Teilen bleiben sie wie geschrieben.
-- Unbekannte Platzhalter werden beim Speichern abgelehnt. Die Vorschau zeigt das Ergebnis mit
-  Beispielwerten, **Standard wiederherstellen** setzt die ursprünglichen Vorlagen wieder ein.
-- Vorläufige Dienste beginnen immer mit „Vorläufig:“. Ergibt ein Titel nichts, steht das Dienstkürzel da.
+- Vorläufige Dienste beginnen immer mit „Vorläufig:“. Ergibt ein Titel nichts, steht das
+  Dienstkürzel da.
+
+**Formatierung in der Beschreibung**
+
+Die Beschreibung versteht etwas Markdown: `**fett**`, `*kursiv*` oder `_kursiv_`, Listen mit
+`- ` oder `1. ` am Zeilenanfang, `# Überschrift` (eine fette Zeile) und Links als
+`[Text](https://…)`, auch mit Platzhaltern in der Adresse. Titel bleiben immer reiner Text.
+
+- Eine Beschreibung ohne solche Zeichen wird wie bisher als reiner Text gespeichert. Erst mit
+  Formatierung speichert die App HTML (`<b>`, `<i>`, `<a>`, `<ul>`, `<ol>`, `<br>`), das Google
+  Kalender formatiert anzeigt. Andere Kalender-Apps, die denselben Kalender abonnieren, zeigen
+  dafür teils die HTML-Zeichen.
+- Werte aus dem Dienstplan werden nie als Formatierung gelesen: Steht in einer Bemerkung
+  `**wichtig**` oder `<b>`, erscheint genau das.
+- Als Link gelten nur Adressen mit `https://`, `http://`, `mailto:` oder `tel:`.
+- Die Vorschau zeigt den Termin für fünf Beispieldienste, etwa ohne Team, vorläufig oder für eine
+  andere Person. **Standard wiederherstellen** setzt die ursprünglichen Vorlagen wieder ein.
 
 Die Standardbeschreibung enthält keine Teamzeilen; **+ Teampartner**, **+ Ablösung** und
 **+ Übernahme** fügen sie mit einem Klick hinzu. Wer bis Version 32 die Schalter „Teampartner

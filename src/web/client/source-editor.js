@@ -237,8 +237,9 @@ function renderLists() {
   // Closed by default; open while there is nothing in it or a calendar still has to be
   // chosen. Once the person opened or closed it, a re-render keeps their choice.
   const panel = $("sourcesPanel");
-  if (!panel.dataset.ready || !current.settings.sourceCalendars.length) {
-    panel.open = !current.settings.sourceCalendars.length || !!current.needsCalendarSelection;
+  const needed = !current.settings.sourceCalendars.length || !!current.needsCalendarSelection;
+  if (!panel.dataset.ready || needed) {
+    panel.open = needed;
     panel.dataset.ready = "true";
   }
   updateSourcesSummary();

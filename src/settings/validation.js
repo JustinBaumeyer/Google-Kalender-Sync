@@ -54,17 +54,8 @@ function validatePreferences_(settings) {
     var template = settings[row[0]];
     if (template === undefined) return;
     if (template.length > row[2]) throw new Error(row[1] + ": höchstens " + row[2] + " Zeichen");
-    var unknown = unknownTemplatePlaceholders_(template);
-    if (unknown.length)
-      throw new Error(
-        row[1] +
-          ": unbekannte Platzhalter " +
-          unknown
-            .map(function (name) {
-              return "{" + name + "}";
-            })
-            .join(", ")
-      );
+    var problems = templateProblems_(template, row[0] == "descriptionTemplate");
+    if (problems.length) throw new Error(row[1] + ": " + problems.join(" "));
   });
   if (settings.rosterUrl !== undefined && !/^https:\/\//i.test(settings.rosterUrl))
     throw new Error("Die Dienstplan-Adresse muss mit https:// beginnen");

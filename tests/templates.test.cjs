@@ -35,7 +35,7 @@ test('placeholders, optional parts and empty lines follow the documented rules',
   assert.equal(render('Kopf\n\n{bemerkung}\n[ohne Platzhalter]',{}),'Kopf\n\n[ohne Platzhalter]');
   assert.equal(render('{bemerkung}',{bemerkung:'eins\nzwei'}),'eins\nzwei');
   assert.equal(c.renderTitleTemplate_('{code}\n{name}',{code:'IT',name:'a\nb'}),'IT a b');
-  assert.deepEqual(Array.from(c.unknownTemplatePlaceholders_('{code} {fahrzeug} {fahrzeug} {}')),['fahrzeug','']);
+  assert.deepEqual(Array.from(c.templateProblems_('{code} {fahrzeug} {fahrzeug} {}',true)),['Unbekannter Platzhalter {fahrzeug}.','Unbekannter Platzhalter {}.']);
 });
 
 test('separators next to an empty value go with it; text with words and separators between values stay',()=>{
@@ -122,7 +122,7 @@ test('consolidated blocks name a follow-up once, even with times in the title, a
 
 test('saving refuses unknown placeholders and oversized templates',()=>{
   const {c}=setup();
-  assert.throws(()=>c.validatePreferences_({descriptionTemplate:'{typ}\n{fahrzeug}'}),/Beschreibungsvorlage: unbekannte Platzhalter \{fahrzeug\}/);
+  assert.throws(()=>c.validatePreferences_({descriptionTemplate:'{typ}\n{fahrzeug}'}),/Beschreibungsvorlage: Unbekannter Platzhalter \{fahrzeug\}/);
   assert.throws(()=>c.validatePreferences_({rosterTitleTemplate:'x'.repeat(301)}),/höchstens 300 Zeichen/);
   c.validatePreferences_({rosterTitleTemplate:'{code}',colleagueTitleTemplate:'{person}',descriptionTemplate:''});
 });
@@ -147,7 +147,98 @@ test('templates saved with the retired day note load without it and stay valid',
   const saved=['{name}','{bemerkung}','{tagesbemerkung}','[Tag: {tagesbemerkung}][ · {typ}]','Notiz {tagesbemerkung} Ende','[Team: {team}]'].join('\n');
   app.users.get('alice@example.com').set('preferences',JSON.stringify({descriptionTemplate:saved,rosterTitleTemplate:'{code} {tagesbemerkung}'}));
   const settings=c.readUserPreferences_();
-  assert.equal(settings.descriptionTemplate,['{name}','{bemerkung}','[ · {typ}]','Notiz  Ende','[Team: {team}]'].join('\n'));
-  assert.equal(settings.rosterTitleTemplate,'{code} ');
-  assert.throws(()=>c.validatePreferences_({descriptionTemplate:'{tagesbemerkung}'}),/unbekannte Platzhalter \{tagesbemerkung\}/);
+  assert.equal(settings.descriptionTemplate,['{name}','{bemerkung}','[ · {typ}]','Notiz Ende','[Team: {team}]'].join('\n'));
+  assert.equal(settings.rosterTitleTemplate,'{code}','separators beside the retired placeholder go with it');
+  assert.equal(c.withoutRetiredPlaceholders_('{code} · {tagesbemerkung} · {typ}\n{tagesbemerkung} | {name}'),'{code} · {typ}\n{name}');
+  assert.throws(()=>c.validatePreferences_({descriptionTemplate:'{tagesbemerkung}'}),/Unbekannter Platzhalter \{tagesbemerkung\}/);
+});
+
+test('placeholders take fallbacks, forms, any spelling of umlauts, nesting and escapes',()=>{
+  const {c}=setup();
+  const render=(template,values)=>c.renderTemplate_(template,values);
+  assert.equal(render('{rolle|ohne Rolle} · {code}',{code:'IT'}),'ohne Rolle · IT');
+  assert.equal(render('[Rolle: {rolle|–}]',{}),'Rolle: –','a fallback keeps its optional part');
+  assert.equal(render('{Abloesung} / {TEAM} / {uebernahme}',{ablösung:['Bea'],team:['Al','Cy'],übernahme:'Di'}),'Bea / Al, Cy / Di');
+  assert.equal(render('Team ({team:anzahl}): {team}',{team:['Al','Cy']}),'Team (2): Al, Cy');
+  assert.equal(render('Kopf\n[Team ({team:anzahl})]',{team:[]}),'Kopf','no entries count as empty');
+  assert.equal(render('mit {team:einzeln}',{team:['Al','Cy']}),'mit Al\nmit Cy','one line per entry');
+  assert.equal(render('Kopf\n[mit {team:einzeln}]',{team:[]}),'Kopf');
+  assert.equal(render('[mit {team:einzeln}]',{team:['Al','Cy']}),'mit Al\nmit Cy');
+  assert.equal(render('{bemerkung:einzeln}!',{bemerkung:['eins','zwei']}),'eins!\nzwei!');
+  assert.equal(render('[Team: {team}[ · Ablösung: {ablösung}]]',{team:['Al']}),'Team: Al');
+  assert.equal(render('[Team: {team}[ · Ablösung: {ablösung}]]',{team:['Al'],ablösung:['Bea']}),'Team: Al · Ablösung: Bea');
+  assert.equal(render('[Team: {team}[ · Ablösung: {ablösung}]]',{ablösung:['Bea']}),'Team: Ablösung: Bea','the inner value keeps the outer part');
+  assert.equal(render('\\[fest\\] \\{code\\} {code}',{code:'IT'}),'[fest] {code} IT');
+  assert.equal(render('{datum:kurz} {wochentag:kurz}',{datum:'20.11.2026','datum:kurz':'20.11.',wochentag:'Freitag','wochentag:kurz':'Fr'}),'20.11. Fr');
+  assert.equal(render('**fett** und *so* im Titel',{}),'**fett** und *so* im Titel','titles know no formatting');
+});
+
+test('problems name the placeholder, suggest the nearest one and list the possible forms',()=>{
+  const {c}=setup();
+  assert.deepEqual(Array.from(c.templateProblems_('{teem} {ab} {zzzzz} {team:liste} {code:kurz} {datum:kurz} {team:einzeln}',true)),[
+    'Unbekannter Platzhalter {teem}. Meintest du {team}?',
+    'Unbekannter Platzhalter {ab}. Meintest du {ablösung}?',
+    'Unbekannter Platzhalter {zzzzz}.',
+    '{team} kennt die Form „liste“ nicht. Möglich: {team:einzeln}, {team:anzahl}.',
+    '{code} kennt die Form „kurz“ nicht. Dieser Platzhalter hat keine weiteren Formen.'
+  ]);
+  assert.deepEqual(Array.from(c.templateProblems_('[x](https://example.com/{nix})',true)),['Unbekannter Platzhalter {nix}.']);
+  assert.throws(()=>c.validatePreferences_({rosterTitleTemplate:'{code:kurz}'}),/Titelvorlage für eigene Dienste: \{code\} kennt die Form/);
+});
+
+test('a description without formatting stays plain text, whatever its values contain',()=>{
+  const {c}=setup();
+  const values={name:'A & B <1>',bemerkung:['**kein** Markdown','- auch nicht'],team:['Al']};
+  assert.equal(c.renderDescriptionTemplate_('{name}\n{bemerkung}\n[Team: {team}]',values),'A & B <1>\n**kein** Markdown\n- auch nicht\nTeam: Al');
+  assert.equal(c.renderDescriptionTemplate_('-----\n* * *\nNotiz_mit_unterstrich 5*3',{}),'-----\n* * *\nNotiz_mit_unterstrich 5*3');
+});
+
+test('Markdown in a description becomes the HTML Google Calendar renders; values are escaped',()=>{
+  const {c}=setup();
+  const html=(template,values)=>c.renderDescriptionTemplate_(template,values);
+  assert.equal(html('**{name}**\n*{typ}*[ · {dauer}]',{name:'A & B <1>',typ:'Tag'}),'<b>A &amp; B &lt;1&gt;</b><br><i>Tag</i>');
+  assert.equal(html('**Notiz:** {bemerkung}',{bemerkung:['**roh**','zwei']}),'<b>Notiz:</b> **roh**<br>zwei','values never turn into formatting');
+  assert.equal(html('# Team\n- {team:einzeln}\n\nEnde',{team:['Bea','Emre']}),'<b>Team</b><ul><li>Bea</li><li>Emre</li></ul><br>Ende');
+  assert.equal(html('# Team\n- {team:einzeln}\n\nEnde',{}),'<b>Team</b><br><br>Ende');
+  assert.equal(html('1. erst\n2. dann\n- Punkt',{}),'<ol><li>erst</li><li>dann</li></ol><ul><li>Punkt</li></ul>');
+  assert.equal(html('[**Ablösung:** {ablösung}]\n**{team}**\nx *y*',{}),'x <i>y</i>','formatting around nothing leaves nothing');
+  assert.equal(html('[Karte](https://maps.example/?q={arbeitsplatz})',{arbeitsplatz:'Wache 2 & "3"'}),'<a href="https://maps.example/?q=Wache%202%20%26%20%223%22">Karte</a>');
+  assert.equal(html('[{person}](https://example.com) *x*',{}),'<i>x</i>','a link without text is left out');
+  assert.equal(html('[Klick](javascript:alert(1)) *x*',{}),'[Klick](javascript:alert(1)) <i>x</i>','only web, mail and phone addresses become links');
+  assert.equal(html('_kursiv_ und snake_case_name und \\*kein\\* **fett**',{}),'<i>kursiv</i> und snake_case_name und *kein* <b>fett</b>');
+});
+
+test('formatted templates reach the calendar event, and crew placeholders count in any spelling',()=>{
+  const {c,own}=context({descriptionTemplate:'**{name}** ({wochentag:kurz}, {datum})\n- {Team:einzeln}\n[*Ablösung:* {abloesung|niemand}]'});
+  assert.equal(c.teamCrewWanted_('team'),true);assert.equal(c.teamCrewWanted_('ablösung'),true);assert.equal(c.teamCrewWanted_('übernahme'),false);
+  assert.equal(own().description,'<b>ITW (Tagdienst)</b> (Fr, 20.11.2026)<ul><li>Alex Meyer</li></ul><i>Ablösung:</i> After Night');
+  c.rosterTitleTemplate='{wochentag} {datum:kurz} {code}';
+  assert.equal(own().summary,'Freitag 20.11. IT');
+});
+
+test('a chain of merged duties is relieved at its end and relieves at its start',()=>{
+  const {c}=context({consolidateEvents:true,rosterTitleTemplate:'{code} {team}'});
+  const block=(day,crew)=>c.shiftBlock_({code:'RB',arbeitsplatz:'Wache',typ:'Rufbereitschaft',crew,start:new Date('2026-11-'+day+'T05:00:00Z'),end:new Date('2026-11-'+(day+1)+'T05:00:00Z')});
+  const merged=c.consolidateShiftBlocks_([
+    block(20,{team:['B'],ablösung:['C'],übernahme:['A']}),
+    block(21,{team:['C'],ablösung:['D'],übernahme:['B']}),
+    block(22,{team:['D'],ablösung:['E'],übernahme:['C']})
+  ]);
+  assert.equal(merged.length,1);
+  assert.deepEqual(Array.from(merged[0].fields.team),['B','C','D']);
+  assert.deepEqual(Array.from(merged[0].fields['ablösung']),['E'],'handovers inside the chain are not its relief');
+  assert.deepEqual(Array.from(merged[0].fields['übernahme']),['A']);
+  assert.deepEqual(Array.from(merged[0].fields.anschluss),[],'a title with crew names does not make every part a follow-up');
+});
+
+test('duties with the same title but different codes stay separate events',()=>{
+  for(const consolidate of [true,false]){
+    const {c}=context({consolidateEvents:consolidate,rosterTitleTemplate:'{arbeitsplatz}',oncallAsFree:true});
+    const block=(code,typ,start,end)=>c.shiftBlock_({code,arbeitsplatz:'ITW',typ,start:new Date(start),end:new Date(end),transparent:typ=='Rufbereitschaft'});
+    const feed='BEGIN:VCALENDAR\n'+c.consolidateShiftBlocks_([block('IT','Tagdienst','2026-11-20T07:00:00Z','2026-11-20T19:00:00Z'),block('RB','Rufbereitschaft','2026-11-20T19:00:00Z','2026-11-21T05:00:00Z')]).map(c.shiftBlockToICal_).join('')+'END:VCALENDAR';
+    const vevents=c.consolidateVevents_(new c.ICAL.Component(c.ICAL.parse(feed)).getAllSubcomponents('vevent'));
+    assert.equal(vevents.length,2);
+    assert.equal(String(vevents[1].getFirstPropertyValue('transp')),'TRANSPARENT');
+    assert.ok(vevents.every(event=>!event.hasProperty('x-dpsync-keep-separate')),'the marker never becomes part of what an event is compared by');
+  }
 });

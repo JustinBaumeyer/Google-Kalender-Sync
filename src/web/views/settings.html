@@ -77,25 +77,31 @@
     <details class="panel" id="templates"
       ><summary>Titel und Beschreibung anpassen</summary>
       <p class="muted"
-        >Gilt für Dienste aus deinem Dienstplan, vorläufige Dienste und Dienstpläne anderer
-        Personen. Ein Platzhalter wie <code>{team}</code> setzt einen Wert ein. Ein Teil in eckigen
-        Klammern wie <code>[Team: {team}]</code> entfällt, wenn seine Platzhalter leer sind, ebenso
-        eine Zeile, die dadurch leer bleibt. Trennzeichen wie <code>·</code> oder
-        <code>|</code> neben einem leeren Platzhalter entfallen mit ihm, ebenso Trennlinien wie
-        <code>-----</code> neben einem entfallenen Teil. Vorläufige Dienste beginnen immer mit
-        „Vorläufig:“.</p
+        >Lege fest, wie deine Dienste im Kalender heißen und was in ihrer Beschreibung steht. Die
+        Vorschau zeigt das Ergebnis, während du tippst.</p
       >
-      <p class="muted"
-        >Teampartner (<code>{team}</code>), Ablösung (<code>{ablösung}</code>: wer beginnt, wenn
-        dein Dienst endet) und Übernahme (<code>{übernahme}</code>: wessen Dienst endet, wenn deiner
-        beginnt) ermittelt die App aus der Teamübersicht, aber nur, wenn eine Vorlage sie verwendet.
-        Ohne eindeutige Planzeiten wird keine Ablösung abgeleitet.</p
-      >
-      <div class="grid" id="templateSettings"></div>
-      <div class="actions" id="templateCrewLines"></div>
-      <p class="muted spaced">Platzhalter an der Cursorposition einfügen:</p>
-      <div class="template-chips" id="templateChips"></div>
-      <div class="template-preview" id="templatePreview" aria-live="polite"></div>
+      <div class="template-editor">
+        <div class="template-fields" id="templateSettings"></div>
+        <aside class="template-preview" id="templatePreview" aria-live="polite"></aside>
+      </div>
+      <details class="template-help" open
+        ><summary>Platzhalter</summary>
+        <p class="muted"
+          >Ein Klick fügt den Platzhalter an der Cursorposition ein. Wenn du <code>{</code> tippst,
+          erscheinen Vorschläge. Teampartner, Ablösung und Übernahme ermittelt die App aus der
+          Teamübersicht, aber nur, wenn eine Vorlage sie verwendet.</p
+        >
+        <div class="template-groups" id="templateChips"></div>
+      </details>
+      <details class="template-help"
+        ><summary>Schreibweise und Formatierung</summary>
+        <p class="muted"
+          >Links steht, was du schreibst, rechts das Ergebnis mit Beispielwerten. Fett, kursiv,
+          Listen, Überschriften und Links gibt es nur in der Beschreibung. Leere Werte nehmen auch
+          Trennlinien wie <code>-----</code> neben sich mit.</p
+        >
+        <div class="template-guide" id="templateSyntax"></div>
+      </details>
       <button type="button" id="resetTemplates" class="secondary">Standard wiederherstellen</button>
     </details>
     <section id="sectionEvents">

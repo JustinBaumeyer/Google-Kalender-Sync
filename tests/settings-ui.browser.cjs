@@ -284,7 +284,7 @@ test('overview is compact, shows run results, and stores a calendar selection by
     assert.equal(await page.locator('#preferences').isVisible(),false);
     assert.equal(await page.locator('#overview').isVisible(),true);
     assert.ok((await page.locator('#nextRun').textContent()).includes('ungefähr'));
-    assert.equal(await page.locator('#metrics strong').first().textContent(),'5');
+    assert.equal(await page.locator('#metrics').textContent(),'5 hinzugefügt, 2 aktualisiert, 0 entfernt');
     assert.equal(await page.getByRole('heading',{name:'Kommende Termine',exact:true}).count(),0);
     await page.screenshot({path:shot('overview-desktop'),fullPage:true});
     await page.locator('#editSettings').click();
@@ -694,7 +694,7 @@ test('legend plan times keep consecutive colleague early duties separate with cr
     await row.getByRole('button',{name:'Suchen',exact:true}).click();
     await row.getByText('1 Treffer. Bitte die Person auswählen.',{exact:true}).waitFor();
     await row.getByLabel('Person auswählen',{exact:true}).selectOption('456');
-    await page.locator('#templates summary').click();
+    await page.locator('#templates > summary').click();
     await page.getByRole('button',{name:'+ Teampartner',exact:true}).click();
     await page.getByRole('button',{name:'+ Ablösung',exact:true}).click();
     await save(page);
@@ -1001,30 +1001,73 @@ test('the template editor previews live, inserts placeholders, refuses typos and
     await page.locator('#sectionNav [data-section="templates"]').click();
     const description=page.getByRole('textbox',{name:'Beschreibung',exact:true});
     const title=page.getByRole('textbox',{name:'Titel eigener Dienste',exact:true});
-    const preview=page.locator('#templatePreview');
-    await page.waitForFunction(()=>document.querySelector('#templatePreview strong'));
-    assert.equal(await preview.locator('strong').textContent(),'IT | ITW (Notfallsanitäter)');
+    const preview=page.locator('#templatePreview'),card=preview.locator('.event-card');
+    await card.locator('.event-card-title').waitFor();
+    assert.equal(await card.locator('.event-card-title').textContent(),'IT | ITW (Notfallsanitäter)');
     await title.fill('{code} ab ');
     await page.locator('#templateChips button',{hasText:'{beginn}'}).click();
     assert.equal(await title.inputValue(),'{code} ab {beginn}','the chip goes where the caret was');
-    assert.equal(await preview.locator('strong').textContent(),'IT ab 08:00');
-    await description.fill('[Ich löse ab: {übernahme}]\n{fahrzeug}');
-    assert.match(await preview.textContent(),/Beschreibung: unbekannte Platzhalter \{fahrzeug\}/);
+    assert.equal(await card.locator('.event-card-title').textContent(),'IT ab 08:00');
+    await description.fill('[Ich löse ab: {übernahme}]\n{fahrzeug}\n{teem}');
+    assert.match(await preview.textContent(),/Beschreibung: Unbekannter Platzhalter \{fahrzeug\}\. Unbekannter Platzhalter \{teem\}\. Meintest du \{team\}\?/);
     await page.getByRole('button',{name:'Einstellungen speichern',exact:true}).click();
-    assert.equal(await description.evaluate(control=>control.validationMessage),'Unbekannte Platzhalter: {fahrzeug}');
+    assert.match(await description.evaluate(control=>control.validationMessage),/^Unbekannter Platzhalter \{fahrzeug\}\./);
     await description.fill('{typ}');
     await page.getByRole('button',{name:'+ Ablösung',exact:true}).click();
     await page.getByRole('button',{name:'+ Ablösung',exact:true}).click();
     assert.equal(await description.inputValue(),'{typ}\n[Ablösung: {ablösung}]','a crew line is added once');
     await description.fill('[Ich löse ab: {übernahme}]');
-    assert.equal(await preview.locator('pre').textContent(),'Ich löse ab: Dana Schulz');
-    await page.locator('#templates').screenshot({path:shot('vorlagen-desktop')});
+    assert.equal(await card.locator('.event-card-description').textContent(),'Ich löse ab: Dana Schulz');
     await save(page);
     const saved=JSON.parse(app.users.get(alice).get('preferences'));
     assert.equal(saved.rosterTitleTemplate,'{code} ab {beginn}');
     assert.equal(saved.descriptionTemplate,'[Ich löse ab: {übernahme}]');
     await page.getByRole('button',{name:'Standard wiederherstellen',exact:true}).click();
-    assert.equal(await preview.locator('strong').textContent(),'IT | ITW (Notfallsanitäter)');
+    assert.equal(await card.locator('.event-card-title').textContent(),'IT | ITW (Notfallsanitäter)');
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
+});
+
+test('the template editor suggests placeholders, formats text and shows each kind of duty',async()=>{
+  const {page,app,errors}=await open({sourceCalendars:[['ROSTER','Dienstplan','5']]});
+  try {
+    await page.locator('#sectionNav [data-section="templates"]').click();
+    const description=page.getByRole('textbox',{name:'Beschreibung',exact:true});
+    const card=page.locator('#templatePreview .event-card'),list=page.locator('#templateSuggestions');
+    await page.waitForFunction(()=>document.querySelector('#sectionNav [aria-current="true"]')?.dataset.section==='templates',null,{timeout:5000});
+    // Typing "{" offers placeholders; arrow keys and Enter pick one, also by its ASCII spelling.
+    await description.fill('');await description.pressSequentially('Mit {ue');
+    assert.equal(await list.locator('code').first().textContent(),'{übernahme}','names that start with the typed letters come first');
+    await description.press('Enter');
+    assert.equal(await description.inputValue(),'Mit {übernahme}');assert.equal(await list.isVisible(),false);
+    await description.pressSequentially('\n- {te');await description.press('Enter');await description.press('ArrowLeft');
+    await description.pressSequentially(':');
+    assert.deepEqual(await list.locator('code').allTextContents(),['{team:einzeln}','{team:anzahl}']);
+    await description.press('Escape');assert.equal(await list.isVisible(),false);
+    await description.fill('{name}\n- {team:einzeln}\n[Karte](https://example.com/?q={arbeitsplatz})');
+    // The toolbar wraps the selection.
+    await description.evaluate(control=>control.setSelectionRange(0,6));
+    await page.getByRole('button',{name:'Fett',exact:true}).click();
+    assert.equal((await description.inputValue()).split('\n')[0],'**{name}**');
+    // The preview is the formatted event, built from elements and never from raw HTML.
+    assert.equal(await card.locator('.event-card-description b').textContent(),'ITW (Tagdienst)');
+    assert.deepEqual(await card.locator('.event-card-description li').allTextContents(),['Bea Müller','Emre Kaya']);
+    assert.equal(await card.locator('.event-card-description a').getAttribute('href'),'https://example.com/?q=ITW');
+    assert.match(await page.locator('#templatePreview .template-notes').textContent(),/formatiert gespeichert/);
+    // Each example shows what stays when values are missing.
+    await page.locator('#templateExample').selectOption('bare');
+    assert.equal(await card.locator('.event-card-description li').count(),0);
+    assert.equal(await card.locator('.event-card-title').textContent(),'IT | ITW');
+    await page.locator('#templateExample').selectOption('tentative');
+    assert.match(await card.locator('.event-card-title').textContent(),/^Vorläufig: IT/);
+    await page.getByRole('textbox',{name:'Titel für Dienstpläne anderer Personen',exact:true}).focus();
+    assert.equal(await page.locator('#templateExample').inputValue(),'colleague','the preview follows the field being edited');
+    assert.equal(await card.locator('.event-card-title').textContent(),'Alex Meyer · IT');
+    await page.locator('#templates details.template-help summary').nth(1).click();
+    assert.equal(await page.locator('#templateSyntax .template-guide-row').count(),10);
+    await page.locator('#templates').screenshot({path:shot('vorlagen-desktop')});
+    await save(page);
+    assert.equal(JSON.parse(app.users.get(alice).get('preferences')).descriptionTemplate,'**{name}**\n- {team:einzeln}\n[Karte](https://example.com/?q={arbeitsplatz})');
     assert.deepEqual(errors,[]);
   } finally {await page.close();}
 });

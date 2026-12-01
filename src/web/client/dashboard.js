@@ -11,8 +11,7 @@ function render(state) {
     "advancedSettings",
     "templateSettings",
     "templateChips",
-    "templateCrewLines",
-    "templatePreview",
+    "templateSyntax",
     "shiftCodes"
   ].forEach((id) => $(id).replaceChildren());
   $("account").textContent = state.email;
@@ -229,16 +228,19 @@ function renderDashboard(state) {
         ? "Dienstplan verbunden"
         : "Zugangsdaten gespeichert – Verbindung noch prüfen"
       : "Dienstplan nicht eingerichtet. ROSTER wird übersprungen; Kalender-Abos können verwendet werden.";
+  // What the last run changed, as one line: the counts matter, but they are not the headline.
   $("metrics").replaceChildren();
-  $("metrics").hidden = !state.lastStats;
-  if (state.lastStats)
-    [
-      ["added", "Hinzugefügt"],
-      ["updated", "Aktualisiert"],
-      ["removed", "Entfernt"]
-    ].forEach(([key, title]) => {
-      const metric = element("div", undefined, "metric");
-      metric.append(element("strong", String(state.lastStats[key] || 0)), element("small", title));
-      $("metrics").append(metric);
-    });
+  $("lastRunFact").hidden = !state.lastStats;
+  if (state.lastStats) {
+    const counts = [
+      ["added", "hinzugefügt"],
+      ["updated", "aktualisiert"],
+      ["removed", "entfernt"]
+    ].map(([key, title]) => [state.lastStats[key] || 0, title]);
+    if (counts.every(([count]) => !count)) $("metrics").textContent = "Keine Änderungen";
+    else
+      counts.forEach(([count, title], index) =>
+        $("metrics").append(index ? ", " : "", element("strong", String(count)), " " + title)
+      );
+  }
 }

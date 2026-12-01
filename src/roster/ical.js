@@ -28,6 +28,7 @@ function generateICalEvent_(uid, startLine, endLine, summary, description, optio
     endLine +
     (options.transparent ? "\nTRANSP:TRANSPARENT" : "") +
     (options.keepSeparate ? "\nX-DPSYNC-KEEP-SEPARATE:TRUE" : "") +
+    (options.tentative ? "\nX-DPSYNC-TENTATIVE:TRUE" : "") +
     "\nSUMMARY:" +
     icalEscape_(summary) +
     "\nDESCRIPTION:" +

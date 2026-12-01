@@ -100,10 +100,11 @@ test('known time triggers work without an interactive user; forged triggers do n
 test('owner-only migration retains legacy values and regular expressions', () => {
   const app = shared(), c = load(app, owner);
   app.project.set('rosterUserToken', 'legacy-token'); app.project.set('rosterUserId', '123');
-  vm.runInContext('howFrequent = 120; ignoreEvents = [/^910050/i, {title: /Chemie/i, weekday: "Mo"}];', c);
+  vm.runInContext('howFrequent = 120; addTeamPartner = true; addRelief = true; ignoreEvents = [/^910050/i, {title: /Chemie/i, weekday: "Mo"}];', c);
   c.migrateLegacySettings_();
   const saved = c.readUserPreferences_();
   assert.equal(saved.howFrequent, 120);
+  assert.equal(saved.descriptionTemplate, c.descriptionTemplateWith_(['team', 'ablösung']), 'the former crew switches become template lines');
   assert.equal(saved.ignoreEvents[0].test('910050 lecture'), true);
   assert.equal(saved.ignoreEvents[1].title.test('CHEMIE'), true);
   assert.equal(app.users.get(owner).get('rosterUserToken'), 'legacy-token');

@@ -105,6 +105,11 @@ function migrateLegacySettings_() {
   Object.keys(preferenceDefaults).forEach(function (name) {
     settings[name] = globalThis[name] === undefined ? preferenceDefaults[name] : globalThis[name];
   });
+  // An installation from before the templates chose crew lines with switches.
+  if (globalThis.descriptionTemplate === undefined)
+    settings.descriptionTemplate = descriptionTemplateWith_(
+      [settings.addTeamPartner && "team", settings.addRelief && "ablösung"].filter(Boolean)
+    );
   // Preserve the pre-v4 consolidation setting as well.
   if (typeof consolidateShifts !== "undefined" && typeof consolidateEvents === "undefined")
     settings.consolidateEvents = !!consolidateShifts;

@@ -101,11 +101,16 @@ function consolidateShiftBlocks_(blocks) {
     var key = block.shortName + "|" + block.transparent + "|" + !!block.tentative;
     var prev = lastByKey[key];
     if (prev && block.start.getTime() <= prev.end.getTime() + gapMillis) {
-      if (block.end.getTime() > prev.end.getTime()) prev.end = block.end;
-      // Times would make every title differ, so the follow-up is named without them.
+      // The chain is relieved by whoever follows its last part, and it relieves whoever
+      // preceded its first: handovers between its own parts are not handovers.
+      if (block.end.getTime() > prev.end.getTime()) {
+        prev.end = block.end;
+        prev.fields.ablösung = block.fields.ablösung.slice();
+      }
+      // Times and crews would make every title differ, so the follow-up is named without them.
       var title = shiftBlockTitle_(block, true);
       if (title != shiftBlockTitle_(prev, true)) addUnique_(prev.fields.anschluss, title);
-      shiftListFields.forEach(function (name) {
+      shiftMergedFields.forEach(function (name) {
         block.fields[name].forEach(function (value) {
           addUnique_(prev.fields[name], value);
         });
@@ -119,7 +124,7 @@ function consolidateShiftBlocks_(blocks) {
 }
 
 /** Fields that collect several values; consolidated blocks keep each value once. */
-var shiftListFields = ["bemerkung", "team", "ablösung", "übernahme", "anschluss", "hinweis"];
+var shiftMergedFields = ["bemerkung", "team", "anschluss", "hinweis"];
 
 function addUnique_(list, value) {
   if (value && list.indexOf(value) == -1) list.push(value);
@@ -165,16 +170,36 @@ function shiftBlock_(duty) {
   };
 }
 
+var shiftWeekdays = [
+  "Sonntag",
+  "Montag",
+  "Dienstag",
+  "Mittwoch",
+  "Donnerstag",
+  "Freitag",
+  "Samstag"
+];
+
+/**
+ * What the templates can insert for a block. Lists stay lists, so a template can
+ * count them or write one line per entry. Without times (`timeless`) the values
+ * describe the duty itself, not when it takes place.
+ */
 function shiftTemplateValues_(block, timeless) {
   var values = Object.assign({}, block.fields);
-  ["team", "ablösung", "übernahme", "anschluss"].forEach(function (name) {
-    values[name] = block.fields[name].join(", ");
-  });
-  ["bemerkung", "hinweis"].forEach(function (name) {
-    values[name] = block.fields[name].join("\n");
-  });
-  if (block.start && !timeless) {
-    var zone = rosterZone_();
+  if (timeless)
+    return Object.assign(values, { team: [], ablösung: [], übernahme: [], anschluss: [] });
+  var zone = rosterZone_();
+  var day = block.start ? Utilities.formatDate(block.start, zone, "yyyy-MM-dd") : block.day;
+  if (day) {
+    var parts = day.split("-"),
+      weekday = shiftWeekdays[new Date(day + "T00:00:00Z").getUTCDay()];
+    values.datum = parts[2] + "." + parts[1] + "." + parts[0];
+    values["datum:kurz"] = parts[2] + "." + parts[1] + ".";
+    values.wochentag = weekday;
+    values["wochentag:kurz"] = weekday.slice(0, 2);
+  }
+  if (block.start) {
     values.beginn = Utilities.formatDate(block.start, zone, "HH:mm");
     values.ende = Utilities.formatDate(block.end, zone, "HH:mm");
     values.dauer = formatDuration_(block.start, block.end);
@@ -189,8 +214,12 @@ function shiftBlockTitle_(block, timeless) {
   return (block.tentative ? "Vorläufig: " : "") + (title || block.fields.code);
 }
 
+/** Plain text, or the HTML Google Calendar renders when the template uses formatting. */
 function shiftBlockDescription_(block) {
-  return renderTemplate_(preference_("descriptionTemplate"), shiftTemplateValues_(block));
+  return renderDescriptionTemplate_(
+    preference_("descriptionTemplate"),
+    shiftTemplateValues_(block)
+  );
 }
 
 /**
@@ -198,7 +227,9 @@ function shiftBlockDescription_(block) {
  * Times are taken only now, so consolidated blocks show their whole span.
  */
 function shiftBlockToICal_(block) {
-  var options = { transparent: block.transparent, keepSeparate: block.keepSeparate };
+  // Blocks are already consolidated by duty code, so the later pass over all calendar
+  // sources, which only compares titles, leaves them alone.
+  var options = { transparent: block.transparent, keepSeparate: true, tentative: block.tentative };
   if (!block.start) {
     var day = new Date(block.day + "T00:00:00Z");
     return generateAllDayICalEntry_(
