@@ -1,4 +1,4 @@
-# Dienstplan Sync
+# Kalender Sync
 
 Eine gemeinsame Apps-Script-App für Dienstpläne und Kalender-Abos. Jede Person
 verwendet ihr eigenes Google-Konto und speichert ihre eigenen Zugangsdaten.
@@ -20,9 +20,15 @@ mehr in seiner Quellenliste. Einstellungen, die nur den Dienstplan betreffen (Zu
 Vorlagen, Zeitzone, Dienstkürzel, Planungsgruppen), erscheinen nur, solange ein Dienstplan unter den
 Quellen ist. Die Leiste zum Speichern erscheint erst, wenn es etwas zu speichern gibt.
 
+Die Einstellungen sind in sechs Reiter gegliedert: **Quellen**, **Dienstplan** (Zugangsdaten und was
+übernommen wird), **Vorlagen**, **Abgleich** (Intervall, E-Mail-Warnungen, Umgang mit Terminen),
+**Ausblenden** und **Erweitert**. Unter „Quellen“ ist jede Quelle eine Zeile, die sagt, was wohin
+übernommen wird, und sich zum Ändern aufklappen lässt. Die Reiter „Dienstplan“ und „Vorlagen“ gibt es
+nur, solange ein Dienstplan unter den Quellen ist.
+
 ### Titel und Beschreibung anpassen
 
-Unter Einstellungen → **Titel und Beschreibung anpassen** lassen sich der Titel eigener Dienste,
+Unter Einstellungen → **Vorlagen** lassen sich der Titel eigener Dienste,
 der Titel für Dienstpläne anderer Personen und die Beschreibung aller Dienst-Termine als Vorlage
 festlegen.
 Sie gelten für Dienste aus dem eigenen Dienstplan, vorläufige Dienste und Dienstpläne anderer Personen,
@@ -32,9 +38,9 @@ nicht für Abwesenheiten, Einsatzwünsche oder Kalender-Abos.
 
 | Schreibweise | Wirkung |
 | --- | --- |
-| `{code}` | Setzt einen Wert ein. Es gibt `{code}`, `{arbeitsplatz}`, `{rolle}`, `{name}`, `{typ}`, `{person}`, `{datum}`, `{wochentag}`, `{beginn}`, `{ende}`, `{dauer}`, `{team}`, `{ablösung}`, `{übernahme}`, `{bemerkung}`, `{anschluss}` und `{hinweis}`. Groß- und Kleinschreibung ist egal, Umlaute dürfen ausgeschrieben werden (`{abloesung}`). |
+| `{code}` | Setzt einen Wert ein. Es gibt `{code}`, `{arbeitsplatz}`, `{rolle}`, `{name}`, `{typ}`, `{person}`, `{datum}`, `{wochentag}`, `{beginn}`, `{ende}`, `{dauer}`, `{team}`, `{ablösung}`, `{übernahme}`, `{bemerkung}` und `{hinweis}`. Groß- und Kleinschreibung ist egal, Umlaute dürfen ausgeschrieben werden (`{abloesung}`). |
 | `{rolle\|ohne Rolle}` | Ersatztext, wenn der Wert leer ist. |
-| `{team:einzeln}` | Die Zeile wird je Eintrag einmal geschrieben. Für `{team}`, `{ablösung}`, `{übernahme}`, `{bemerkung}`, `{anschluss}` und `{hinweis}`. |
+| `{team:einzeln}` | Die Zeile wird je Eintrag einmal geschrieben. Für `{team}`, `{ablösung}`, `{übernahme}`, `{bemerkung}` und `{hinweis}`. |
 | `{team:anzahl}` | Zahl der Einträge; ohne Einträge leer. |
 | `{datum:kurz}`, `{wochentag:kurz}` | „20.11.“ statt „20.11.2026“, „Fr“ statt „Freitag“. |
 | `[Team: {team}]` | Optionaler Teil: entfällt, solange alle Platzhalter darin leer sind. Klammern lassen sich schachteln; ohne Platzhalter bleiben sie Text. |
@@ -68,8 +74,14 @@ Die Beschreibung versteht etwas Markdown: `**fett**`, `*kursiv*` oder `_kursiv_`
 - Werte aus dem Dienstplan werden nie als Formatierung gelesen: Steht in einer Bemerkung
   `**wichtig**` oder `<b>`, erscheint genau das.
 - Als Link gelten nur Adressen mit `https://`, `http://`, `mailto:` oder `tel:`.
-- Die Vorschau zeigt den Termin für fünf Beispieldienste, etwa ohne Team, vorläufig oder für eine
-  andere Person. **Standard wiederherstellen** setzt die ursprünglichen Vorlagen wieder ein.
+- Die Vorschau zeigt zuerst **Mein nächster Dienst**: den Dienst, den der letzte Lauf gesehen hat.
+  Er liegt bis zu sechs Stunden im Zwischenspeicher des eigenen Kontos, der Dienstplan wird dafür
+  nicht erneut abgefragt. Daneben gibt es fünf Beispieldienste, etwa ohne Team, vorläufig oder für
+  eine andere Person.
+- Im Textfeld sind Platzhalter, optionale Teile und Formatierungszeichen farbig markiert; ein
+  unbekannter Platzhalter ist an Ort und Stelle rot unterstrichen.
+- **Standard wiederherstellen** setzt die ursprünglichen Vorlagen wieder ein und lässt sich bis zur
+  nächsten Eingabe rückgängig machen.
 
 Die Standardbeschreibung enthält keine Teamzeilen; **+ Teampartner**, **+ Ablösung** und
 **+ Übernahme** fügen sie mit einem Klick hinzu. Wer bis Version 32 die Schalter „Teampartner
@@ -194,7 +206,7 @@ ohne Anmeldung öffnen und unter **Google Auth Platform → Branding** eintragen
 
 | Feld | Wert |
 | --- | --- |
-| Anwendungsname | Dienstplan Sync |
+| Anwendungsname | Kalender Sync |
 | Startseite | https://justinbaumeyer.github.io/Google-Kalender-Sync/ |
 | Datenschutzerklärung | https://justinbaumeyer.github.io/Google-Kalender-Sync/datenschutz.html |
 

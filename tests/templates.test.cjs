@@ -115,7 +115,6 @@ test('consolidated blocks name a follow-up once, even with times in the title, a
   const block=(start,end,team)=>c.shiftBlock_({code:'RB',arbeitsplatz:'Wache',typ:'Rufbereitschaft',crew:{team},start:new Date(start),end:new Date(end)});
   const merged=c.consolidateShiftBlocks_([block('2026-11-20T05:00:00Z','2026-11-21T05:00:00Z',['Bea']),block('2026-11-21T05:00:00Z','2026-11-22T05:00:00Z',['Chris'])]);
   assert.equal(merged.length,1);
-  assert.deepEqual(Array.from(merged[0].fields.anschluss),[]);
   assert.deepEqual(Array.from(merged[0].fields.team),['Bea','Chris']);
   assert.equal(c.shiftBlockTitle_(merged[0]),'RB 06:00');
 });
@@ -150,6 +149,8 @@ test('templates saved with the retired day note load without it and stay valid',
   assert.equal(settings.descriptionTemplate,['{name}','{bemerkung}','[ · {typ}]','Notiz Ende','[Team: {team}]'].join('\n'));
   assert.equal(settings.rosterTitleTemplate,'{code}','separators beside the retired placeholder go with it');
   assert.equal(c.withoutRetiredPlaceholders_('{code} · {tagesbemerkung} · {typ}\n{tagesbemerkung} | {name}'),'{code} · {typ}\n{name}');
+  assert.equal(c.withoutRetiredPlaceholders_('{name}\n[Anschluss: {anschluss}]\n{typ} · {Anschluss:einzeln}\n- {anschluss|keine}\n{hinweis}'),'{name}\n{typ}\n{hinweis}','however the retired placeholder was written');
+  assert.equal(c.readUserPreferences_().descriptionTemplate.includes('anschluss'),false);
   assert.throws(()=>c.validatePreferences_({descriptionTemplate:'{tagesbemerkung}'}),/Unbekannter Platzhalter \{tagesbemerkung\}/);
 });
 
@@ -228,7 +229,6 @@ test('a chain of merged duties is relieved at its end and relieves at its start'
   assert.deepEqual(Array.from(merged[0].fields.team),['B','C','D']);
   assert.deepEqual(Array.from(merged[0].fields['ablösung']),['E'],'handovers inside the chain are not its relief');
   assert.deepEqual(Array.from(merged[0].fields['übernahme']),['A']);
-  assert.deepEqual(Array.from(merged[0].fields.anschluss),[],'a title with crew names does not make every part a follow-up');
 });
 
 test('duties with the same title but different codes stay separate events',()=>{

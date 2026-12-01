@@ -27,7 +27,7 @@ function scheduledRun(app, email, error) {
   try { timed.startSync({triggerUid: trigger.getUniqueId()}); } catch (err) { if (!error) throw err; }
 }
 const later = (app, ms) => { app.clock.now += ms; };
-const subjects = app => app.mails.map(mail => mail.to + ': ' + mail.subject.replace('Dienstplan Sync: ', ''));
+const subjects = app => app.mails.map(mail => mail.to + ': ' + mail.subject.replace('Kalender Sync: ', ''));
 
 test('error emails are on for new and existing accounts until a person switches them off', () => {
   const app = world(), c = account(app, alice);

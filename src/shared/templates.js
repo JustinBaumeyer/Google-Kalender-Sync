@@ -16,83 +16,76 @@
  * them, the line they leave blank, and divider lines beside such a line.
  */
 var templatePlaceholders = [
-  { name: "code", group: "Dienst", text: "Dienstkürzel", example: "IT" },
+  { name: "code", group: "Dienst", text: "Dienstkürzel", example: "ITW" },
   {
     name: "arbeitsplatz",
     group: "Dienst",
-    text: "Arbeitsplatz; bei Teamdaten der Name aus der Legende",
-    example: "ITW"
+    text: "Arbeitsplatz",
+    example: "ITW Aachen"
   },
   {
     name: "rolle",
     group: "Dienst",
-    text: "Deine Rolle (nur im eigenen Dienstplan)",
+    text: "Rolle",
     example: "Notfallsanitäter"
   },
   {
     name: "name",
     group: "Dienst",
-    text: "Name des Dienstes laut Legende",
-    example: "ITW (Tagdienst)"
+    text: "Name laut Legende",
+    example: "ITW werktags Präsenz"
   },
-  { name: "typ", group: "Dienst", text: "Dienstart", example: "Tagdienst" },
+  { name: "typ", group: "Dienst", text: "Dienstart", example: "Frühdienst" },
   {
     name: "person",
     group: "Dienst",
-    text: "Name der Person bei „Dienstplan einer anderen Person“",
+    text: "Name der anderen Person",
     example: ""
   },
   {
     name: "datum",
     group: "Zeit",
-    text: "Datum des Dienstbeginns; {datum:kurz} ohne Jahr",
+    text: "Datum",
     example: "20.11.2026",
     formats: { kurz: "20.11." }
   },
   {
     name: "wochentag",
     group: "Zeit",
-    text: "Wochentag des Dienstbeginns; {wochentag:kurz} abgekürzt",
+    text: "Wochentag",
     example: "Freitag",
     formats: { kurz: "Fr" }
   },
-  { name: "beginn", group: "Zeit", text: "Beginn (Uhrzeit)", example: "08:00" },
-  { name: "ende", group: "Zeit", text: "Ende (Uhrzeit)", example: "20:00" },
-  { name: "dauer", group: "Zeit", text: "Dauer", example: "12h00" },
+  { name: "beginn", group: "Zeit", text: "Beginn", example: "07:30" },
+  { name: "ende", group: "Zeit", text: "Ende", example: "16:00" },
+  { name: "dauer", group: "Zeit", text: "Dauer", example: "08h30" },
   {
     name: "team",
     group: "Team",
     text: "Teampartner",
-    example: ["Bea Müller", "Emre Kaya"],
+    example: ["Max Mustermann", "Erika Musterfrau"],
     list: true
   },
   {
     name: "ablösung",
     group: "Team",
     text: "Wer dich ablöst",
-    example: ["Chris Weber"],
+    example: ["Jan Beispiel"],
     list: true
   },
-  { name: "übernahme", group: "Team", text: "Wen du ablöst", example: ["Dana Schulz"], list: true },
+  { name: "übernahme", group: "Team", text: "Wen du ablöst", example: ["Lena Probe"], list: true },
   {
     name: "bemerkung",
     group: "Notizen",
-    text: "Bemerkung zum Dienst (nur im eigenen Dienstplan)",
-    example: ["Einweisung neuer Kollege"],
+    text: "Bemerkung",
+    example: ["Praktikant fährt mit"],
     list: true,
     lines: true
   },
   {
-    name: "anschluss",
-    group: "Notizen",
-    text: "Folgedienste, die mit diesem Termin zusammengefasst sind",
-    example: [],
-    list: true
-  },
-  {
     name: "hinweis",
     group: "Notizen",
-    text: "Hinweise der App, etwa bei vorläufigen Diensten",
+    text: "Hinweise der App",
     example: [],
     list: true,
     lines: true
@@ -121,7 +114,7 @@ function descriptionTemplateWith_(crew) {
         return templateCrewLines[name];
       })
     )
-    .concat(["[Anschluss: {anschluss}]", "{hinweis}"])
+    .concat(["{hinweis}"])
     .join("\n");
 }
 
@@ -132,7 +125,7 @@ var templateDefaults = {
 };
 
 /** Placeholders that existed once. Saved templates lose them, see withoutRetiredPlaceholders_. */
-var retiredTemplatePlaceholders = ["tagesbemerkung"];
+var retiredTemplatePlaceholders = ["tagesbemerkung", "anschluss"];
 
 /**
  * A saved template without retired placeholders: a bracketed part or a line that held
@@ -141,20 +134,22 @@ var retiredTemplatePlaceholders = ["tagesbemerkung"];
 function withoutRetiredPlaceholders_(template) {
   var text = String(template);
   retiredTemplatePlaceholders.forEach(function (name) {
-    var token = "{" + name + "}";
-    if (text.indexOf(token) == -1) return;
+    // However it was written: {Anschluss}, {anschluss:einzeln}, {anschluss|–}.
+    var token = "\\{" + name + "(?::[^{}|\\s]*)?(?:\\|[^{}]*)?\\}",
+      used = new RegExp(token, "i");
+    if (!used.test(text)) return;
+    var separators = "[\\s·•|/\\\\,;+\\-–—]*";
     text = text
       .split("\n")
       .map(function (line) {
-        if (line.indexOf(token) == -1) return line;
-        var separators = "[\\s·•|/\\\\,;+\\-–—]*";
+        if (!used.test(line)) return line;
         var rest = line
           .replace(/\[[^[\]]*\]/g, function (part) {
-            return part.indexOf(token) == -1 ? part : "";
+            return used.test(part) ? "" : part;
           })
           // Separators beside it go too: all at either end of the line, else one side.
           .replace(
-            new RegExp("(^|" + separators + ")\\{" + name + "\\}(" + separators + ")", "g"),
+            new RegExp("(^|" + separators + ")" + token + "(" + separators + ")", "gi"),
             function (found, before, after, offset, whole) {
               var atStart = offset == 0,
                 atEnd = offset + found.length == whole.length;
@@ -828,7 +823,7 @@ function templateExamples_() {
       title: "Vorläufiger Dienst",
       tentative: true,
       values: Object.assign({}, base, {
-        arbeitsplatz: "ITW (Tagdienst)",
+        arbeitsplatz: "ITW werktags Präsenz",
         rolle: "",
         bemerkung: [],
         hinweis: [
@@ -841,8 +836,8 @@ function templateExamples_() {
       title: "Dienstplan einer anderen Person",
       colleague: true,
       values: Object.assign({}, base, {
-        person: "Alex Meyer",
-        arbeitsplatz: "ITW (Tagdienst)",
+        person: "Kim Muster",
+        arbeitsplatz: "ITW werktags Präsenz",
         rolle: "",
         bemerkung: [],
         hinweis: ["Planzeiten aus der Legende der Teamübersicht."]

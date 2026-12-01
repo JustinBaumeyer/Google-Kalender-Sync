@@ -47,7 +47,7 @@ test('phones receive a real viewport because Apps Script ignores the tag inside 
   const {calls, result} = page(load(shared(), alice));
   assert.equal(result.content, 'file:Index');
   assert.deepEqual(calls.find(call => call[0] === 'meta'), ['meta', 'viewport', 'width=device-width, initial-scale=1']);
-  assert.deepEqual(calls.find(call => call[0] === 'title'), ['title', 'Dienstplan Sync']);
+  assert.deepEqual(calls.find(call => call[0] === 'title'), ['title', 'Kalender Sync']);
   const broken = load(shared(), alice); broken.failIcon = true;
   assert.equal(page(broken).result.content, 'file:Index', 'A rejected icon must never block the app');
 });

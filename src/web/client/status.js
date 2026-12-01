@@ -45,6 +45,25 @@ function busy(value) {
     .querySelectorAll("#overview button, #closeSettings, #migrationShortcut, #repairTriggers")
     .forEach((button) => (button.disabled = value));
 }
+let settingsTab = "sources";
+/**
+ * Shows one area of the settings. An area that does not apply right now (no roster
+ * among the sources) falls back to the sources.
+ */
+function showTab(name) {
+  const tabs = Array.from($("sectionNav").querySelectorAll("[data-tab]"));
+  if (!tabs.some((tab) => tab.dataset.tab === name && !tab.hidden)) name = "sources";
+  settingsTab = name;
+  tabs.forEach((tab) => {
+    const selected = tab.dataset.tab === name;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+  });
+  // Not `hidden`: fields of the other areas still count when the settings are checked.
+  document
+    .querySelectorAll("#preferences [data-panel]")
+    .forEach((panel) => panel.toggleAttribute("data-inactive", panel.dataset.panel !== name));
+}
 function showSettings(show) {
   $("preferences").hidden = !show;
   $("overview").hidden = show;

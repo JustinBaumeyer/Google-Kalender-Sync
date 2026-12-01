@@ -77,9 +77,8 @@ function parseShiftToCal_(shift, legend, teamIndex) {
  * one ends because of transfer/driving time, or a chain of back-to-back
  * on-call days. Works across day and month boundaries. Matching by shift code
  * (not full title) means a relocated continuation at another workplace still
- * merges; the first segment's title wins and a differing later title is kept
- * as an "Anschluss:" description line. The merged block spans from the first
- * start to the latest end; description lines are unioned and the duration is
+ * merges; the first segment's title wins. The merged block spans from the first
+ * start to the latest end; remarks and team are unioned and the duration is
  * recomputed when rendering. Disabled via the consolidateEvents setting.
  *
  * @param {Array.<Object>} blocks - Blocks from parseShiftToCal_, any order.
@@ -107,9 +106,6 @@ function consolidateShiftBlocks_(blocks) {
         prev.end = block.end;
         prev.fields.ablösung = block.fields.ablösung.slice();
       }
-      // Times and crews would make every title differ, so the follow-up is named without them.
-      var title = shiftBlockTitle_(block, true);
-      if (title != shiftBlockTitle_(prev, true)) addUnique_(prev.fields.anschluss, title);
       shiftMergedFields.forEach(function (name) {
         block.fields[name].forEach(function (value) {
           addUnique_(prev.fields[name], value);
@@ -124,7 +120,7 @@ function consolidateShiftBlocks_(blocks) {
 }
 
 /** Fields that collect several values; consolidated blocks keep each value once. */
-var shiftMergedFields = ["bemerkung", "team", "anschluss", "hinweis"];
+var shiftMergedFields = ["bemerkung", "team", "hinweis"];
 
 function addUnique_(list, value) {
   if (value && list.indexOf(value) == -1) list.push(value);
@@ -164,7 +160,6 @@ function shiftBlock_(duty) {
       team: list(crew.team),
       ablösung: list(crew.ablösung),
       übernahme: list(crew.übernahme),
-      anschluss: [],
       hinweis: list(duty.hinweis)
     }
   };
@@ -182,13 +177,10 @@ var shiftWeekdays = [
 
 /**
  * What the templates can insert for a block. Lists stay lists, so a template can
- * count them or write one line per entry. Without times (`timeless`) the values
- * describe the duty itself, not when it takes place.
+ * count them or write one line per entry.
  */
-function shiftTemplateValues_(block, timeless) {
+function shiftTemplateValues_(block) {
   var values = Object.assign({}, block.fields);
-  if (timeless)
-    return Object.assign(values, { team: [], ablösung: [], übernahme: [], anschluss: [] });
   var zone = rosterZone_();
   var day = block.start ? Utilities.formatDate(block.start, zone, "yyyy-MM-dd") : block.day;
   if (day) {
@@ -207,10 +199,61 @@ function shiftTemplateValues_(block, timeless) {
   return values;
 }
 
+var previewDutyKey = "previewDuty";
+
+/**
+ * Keeps the next own duty for the preview of the template editor, in the account's own
+ * cache and for six hours at most: the editor then shows a real duty without asking the
+ * roster again. Crew lists are only filled for placeholders the templates used in this
+ * run, and only when the team view could be read (`crewLoaded`), so `crew` says which
+ * of them are known.
+ */
+function rememberPreviewDuty_(blocks, crewLoaded) {
+  var cache = annualCache_();
+  if (!cache || teamCrewSuspended) return;
+  var now = Date.now();
+  var own = blocks.filter(function (block) {
+    return block.start && !block.colleague;
+  });
+  var next =
+    own.filter(function (block) {
+      return block.end.getTime() > now;
+    })[0] || own[own.length - 1];
+  try {
+    if (!next) cache.remove(previewDutyKey);
+    else
+      cache.put(
+        previewDutyKey,
+        JSON.stringify({
+          tentative: !!next.tentative,
+          values: shiftTemplateValues_(next),
+          crew: {
+            team: !!crewLoaded && teamCrewWanted_("team"),
+            ablösung: !!crewLoaded && teamCrewWanted_("ablösung"),
+            übernahme: !!crewLoaded && teamCrewWanted_("übernahme")
+          }
+        }),
+        21600
+      );
+  } catch (err) {
+    // The preview falls back to its examples.
+  }
+}
+
+function readPreviewDuty_() {
+  var cache = annualCache_();
+  try {
+    var duty = cache && JSON.parse(cache.get(previewDutyKey) || "null");
+    return duty && duty.values && typeof duty.values == "object" ? duty : null;
+  } catch (err) {
+    return null;
+  }
+}
+
 /** The title from the person's template; provisional duties always say so first. */
-function shiftBlockTitle_(block, timeless) {
+function shiftBlockTitle_(block) {
   var template = preference_(block.colleague ? "colleagueTitleTemplate" : "rosterTitleTemplate");
-  var title = renderTitleTemplate_(template, shiftTemplateValues_(block, timeless));
+  var title = renderTitleTemplate_(template, shiftTemplateValues_(block));
   return (block.tentative ? "Vorläufig: " : "") + (title || block.fields.code);
 }
 

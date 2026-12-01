@@ -34,6 +34,8 @@ function render(state) {
   renderLists();
   renderDashboard(state);
   setDirty(false);
+  // A new setup starts where the roster is connected.
+  if (!state.hasSavedPreferences && !state.hasToken && !wasEditing) showTab("roster");
   showSettings(!state.hasSavedPreferences || !!wasEditing);
   if (state.progress) showProgress(state.progress);
   if ((state.pending || isActiveRun(state.progress)) && !syncRequestActive) pollProgress();

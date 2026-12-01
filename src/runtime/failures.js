@@ -80,7 +80,7 @@ function buildSyncDiagnostic_(error) {
   ];
   var type = error && types.indexOf(error.name) != -1 ? error.name : "Error";
   var lines = [
-    "Dienstplan Sync – Fehlerbericht",
+    "Kalender Sync – Fehlerbericht",
     "Version: " + version,
     "Zeit (UTC): " + new Date().toISOString(),
     "Schritt: " + phase,
