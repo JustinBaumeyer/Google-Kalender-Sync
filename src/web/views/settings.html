@@ -142,22 +142,19 @@
     >
       <section id="sectionRules">
         <h2>Termine ausblenden</h2>
-        <h3>Zeiträume</h3>
         <p class="muted"
-          >Gilt für alle Quellen. Sobald ein Termin in den Zeitraum hineinreicht, entfällt er ganz.
-          Bei Serien entfallen nur die betroffenen Termine. Es gilt die Zeitzone des
-          Zielkalenders.</p
+          >Ein Termin wird ausgeblendet, wenn alle ausgefüllten Felder einer Regel passen. Jede
+          Regel gilt unabhängig von den anderen. Wählst du nur eine Kalenderquelle, werden alle
+          Termine dieser Quelle ausgeblendet.</p
         >
-        <div id="dateRanges"></div>
-        <button type="button" id="addDateRange" class="secondary">Zeitraum hinzufügen</button>
+        <p class="muted"
+          >Ein Zeitraum umfasst beide Tage in der Zeitzone des Zielkalenders. Schon eine
+          Überschneidung genügt. Bei Serien betrifft der Zeitraum nur die passenden
+          Einzeltermine.</p
+        >
         <p class="muted"
           >Ob die App schon übernommene Termine entfernt oder Serien aktualisiert, legst du unter
           „Abgleich“ fest.</p
-        >
-        <h3>Regeln</h3>
-        <p class="muted"
-          >Eine Regel kann nach Titel, Wochentag oder Uhrzeit filtern. Alle ausgefüllten Felder
-          einer Regel müssen passen.</p
         >
         <div id="rules"></div>
         <button type="button" id="addRule" class="secondary">Regel hinzufügen</button>

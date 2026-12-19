@@ -85,7 +85,7 @@ function consolidateVevents_(vevents) {
       prev &&
       item.event.startDate.toUnixTime() <= prev.event.endDate.toUnixTime() + gapSeconds &&
       // Even a large allowed gap must not join two events across an excluded day.
-      !(gapSeconds && hasExcludedDateRanges_() && excludedEventSpan_(prev.event, item.event))
+      !(gapSeconds && crossesExcludedDates_(prev.event, item.event))
     ) {
       if (item.event.endDate.toUnixTime() > prev.event.endDate.toUnixTime()) {
         var newEnd = item.event.endDate;

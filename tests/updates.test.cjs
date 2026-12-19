@@ -347,7 +347,7 @@ test('calendar grouping preserves order and source settings without mutating con
   const mapping = [['a', 'Work', 5], ['b', 'Other', 2], ['c', 'Work', 9]];
   const original = clone(mapping);
   assert.deepEqual(clone(context.condenseCalendarMap_(mapping)), [
-    ['Work', [['a', 5], ['c', 9]]], ['Other', [['b', 2]]],
+    ['Work', [['a', 5, 0], ['c', 9, 2]]], ['Other', [['b', 2, 1]]],
   ]);
   assert.deepEqual(mapping, original);
 });

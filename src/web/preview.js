@@ -81,7 +81,7 @@ function previewSynchronization(input) {
             if (!isRosterSourceActive_()) return;
             if (cachedRoster === undefined) cachedRoster = fetchRoster();
             if (!cachedRoster) throw new Error("Der Dienstplan konnte nicht geladen werden.");
-            sources.push([cachedRoster, source[1]]);
+            sources.push([cachedRoster, source[1], source[2]]);
           } else {
             var fetched = fetchSourceCalendars_([source], fetchRoster);
             if (fetched.failedSources)

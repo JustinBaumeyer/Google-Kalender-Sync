@@ -15,7 +15,6 @@ var preferenceDefaults = {
   consolidateEvents: true,
   consolidateMaxGapMinutes: 0,
   ignoreEvents: [],
-  excludedDateRanges: [],
   // No longer read: the roster is used when it is among the sources. Kept so settings
   // saved with it stay valid; see upgradeSavedPreferences_.
   addRosterToCal: true,
@@ -64,6 +63,11 @@ function upgradeSavedPreferences_(settings) {
     if (typeof settings[name] == "string")
       settings[name] = withoutRetiredPlaceholders_(settings[name]);
   });
+  // Early v38 builds stored ranges separately. They were global, one rule per range.
+  if (Array.isArray(settings.excludedDateRanges)) {
+    settings.ignoreEvents = (settings.ignoreEvents || []).concat(settings.excludedDateRanges);
+    delete settings.excludedDateRanges;
+  }
   // Until version 36 a switch could turn the own roster off while it stayed in the
   // source list. Now the list alone decides, so a switched-off roster leaves it.
   if (settings.addRosterToCal === false) {

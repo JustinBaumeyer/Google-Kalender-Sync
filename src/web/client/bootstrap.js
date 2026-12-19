@@ -55,12 +55,8 @@ $("addSource").onclick = () => {
   addSource(["", ""], true);
   setDirty();
 };
-$("addDateRange").onclick = () => {
-  addDateRange().focus();
-  setDirty();
-};
 $("addRule").onclick = () => {
-  addRule();
+  addRule().focus();
   setDirty();
 };
 $("editSettings").onclick = () => showSettings(true);

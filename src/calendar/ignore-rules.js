@@ -38,26 +38,6 @@ var IGNORE_WEEKDAYS = {
 };
 
 /**
- * Converts an ICAL.Time into the wall-clock weekday (1 = Sunday ... 7 = Saturday)
- * and "HH:MM" time the event shows in the calendar. UTC times are converted to
- * the script timezone; times with a TZID or floating times are used as written.
- */
-function getIgnoreWallClock_(time) {
-  if (time.zone && time.zone.tzid == "UTC") {
-    var parts = Utilities.formatDate(
-      time.toJSDate(),
-      targetCalendarTimeZone || rosterTimeZone || Session.getScriptTimeZone(),
-      "u|HH:mm"
-    ).split("|");
-    return { weekday: (parseInt(parts[0], 10) % 7) + 1, time: parts[1] };
-  }
-  var pad = function (n) {
-    return (n < 10 ? "0" : "") + n;
-  };
-  return { weekday: time.dayOfWeek(), time: pad(time.hour) + ":" + pad(time.minute) };
-}
-
-/**
  * Checks whether a title matches a rule's title pattern: a RegExp is tested
  * against the title, a string matches case-insensitively as a substring.
  */
@@ -77,54 +57,63 @@ function normalizeIgnoreTime_(value) {
   return m ? (m[1].length == 1 ? "0" : "") + m[1] + ":" + m[2] : String(value).trim();
 }
 
-/**
- * Checks whether the provided event matches one of the rules in ignoreEvents.
- * A rule is either a title (string/RegExp) or an object
- * {title, weekday, start, end} where every given field has to match. For a
- * recurring series the first occurrence (DTSTART) is checked, and exceptions
- * of the series are matched by their own title/time.
- *
- * @param {ICAL.Component} event - The event to check
- * @return {boolean} Whether the event should be ignored
- */
-function isIgnoredEvent_(event) {
-  var rules = getIgnoreRules_();
-  if (rules.length == 0 || !event.hasProperty("summary")) return false;
-
-  var title = String(event.getFirstPropertyValue("summary") || "");
-  var start = null,
-    end = null;
-  try {
-    var icalEvent = new ICAL.Event(event);
-    if (icalEvent.startDate) start = getIgnoreWallClock_(icalEvent.startDate);
-    if (icalEvent.endDate) end = getIgnoreWallClock_(icalEvent.endDate);
-  } catch (e) {
-    // Without usable times only title-only rules can match.
+/** Source selection has already narrowed the list. All other fields must match together. */
+function ignoreRuleMatches_(rule, title, start, end) {
+  if (typeof rule === "string" || rule instanceof RegExp)
+    return title != null && ignoreTitleMatches_(rule, title);
+  if (rule.title != null && (title == null || !ignoreTitleMatches_(rule.title, title)))
+    return false;
+  if (rule.from) {
+    // DTEND is exclusive. A point event still has a start day.
+    if (!start) return false;
+    var day = start.slice(0, 10);
+    if (day > rule.to || (day < rule.from && (!end || end <= rule.from + "T00:00:00")))
+      return false;
   }
-
-  return rules.some(function (rule) {
-    if (rule == null) return false;
-    if (typeof rule === "string" || rule instanceof RegExp) return ignoreTitleMatches_(rule, title);
-
-    if (rule.title != null && !ignoreTitleMatches_(rule.title, title)) return false;
-    if (rule.weekday != null) {
-      var wd =
-        typeof rule.weekday === "number"
-          ? rule.weekday
-          : IGNORE_WEEKDAYS[String(rule.weekday).trim().toLowerCase()];
-      if (start == null || wd == null || start.weekday != wd) return false;
-    }
-    if (rule.start != null && (start == null || start.time != normalizeIgnoreTime_(rule.start)))
-      return false;
-    if (rule.end != null && (end == null || end.time != normalizeIgnoreTime_(rule.end)))
-      return false;
-    // An empty object would ignore everything, so require at least one criterion.
-    return rule.title != null || rule.weekday != null || rule.start != null || rule.end != null;
-  });
+  if (rule.weekday != null) {
+    var wd =
+      typeof rule.weekday === "number"
+        ? rule.weekday
+        : IGNORE_WEEKDAYS[String(rule.weekday).trim().toLowerCase()];
+    if (!start || new Date(start.slice(0, 10) + "T00:00:00Z").getUTCDay() + 1 != wd) return false;
+  }
+  if (rule.start != null && (!start || start.slice(11, 16) != normalizeIgnoreTime_(rule.start)))
+    return false;
+  if (rule.end != null && (!end || end.slice(11, 16) != normalizeIgnoreTime_(rule.end)))
+    return false;
+  // Empty legacy objects must not match everything.
+  return (
+    rule.sourceIndex != null ||
+    rule.from != null ||
+    rule.title != null ||
+    rule.weekday != null ||
+    rule.start != null ||
+    rule.end != null
+  );
 }
 
-function hasExcludedDateRanges_() {
-  return typeof excludedDateRanges !== "undefined" && excludedDateRanges.length > 0;
+/** Undated rules retain the original series-level match against DTSTART. */
+function isIgnoredEvent_(component, rules) {
+  var event = new ICAL.Event(component, { exceptions: [] });
+  var start, end;
+  // Pre-existing rules read non-UTC times as written in the source.
+  function clock(time, property) {
+    if (rules && rules[0].sourceIndex == null && !time.isDate && time.zone.tzid != "UTC")
+      return time.toString();
+    return exclusionWallTime_(time, property);
+  }
+  try {
+    var property = component.getFirstProperty("dtstart");
+    if (property) {
+      start = clock(event.startDate, property);
+      end = clock(event.endDate, component.getFirstProperty("dtend") || property);
+    }
+  } catch (e) {
+    // Rules without time criteria can still match incomplete events.
+  }
+  return (rules || getIgnoreRules_()).some(function (rule) {
+    return ignoreRuleMatches_(rule, event.summary, start, end);
+  });
 }
 
 /** ISO wall time in the destination calendar. Dates and floating times already use its clock. */
@@ -139,33 +128,33 @@ function exclusionWallTime_(time, property) {
   return Utilities.formatDate(Utilities.parseDate(time.toString(), source, format), zone, format);
 }
 
-/** DTEND is exclusive, including on all-day events. A point event still has a start day. */
-function overlapsExcludedDates_(start, end) {
-  var day = start.slice(0, 10);
-  return excludedDateRanges.some(function (range) {
-    return day <= range.to && (day >= range.from || end > range.from + "T00:00:00");
+// Keep only the relevant date rules alongside each component for gap consolidation.
+// Weak keys keep this metadata out of the feed, calendar and event digest.
+var dateRulesByEvent = new WeakMap();
+
+function excludedEventSpan_(first, last, rules) {
+  var start = exclusionWallTime_(first.startDate, first.component.getFirstProperty("dtstart"));
+  var end = exclusionWallTime_(
+    last.endDate,
+    last.component.getFirstProperty("dtend") || last.component.getFirstProperty("dtstart")
+  );
+  return rules.some(function (rule) {
+    return ignoreRuleMatches_(rule, first.summary, start, end);
   });
 }
 
-/** Also check the combined span before merging across a gap. */
-function excludedEventSpan_(first, last) {
-  return overlapsExcludedDates_(
-    exclusionWallTime_(first.startDate, first.component.getFirstProperty("dtstart")),
-    exclusionWallTime_(
-      last.endDate,
-      last.component.getFirstProperty("dtend") || last.component.getFirstProperty("dtstart")
-    )
-  );
+function crossesExcludedDates_(first, last) {
+  var rules = dateRulesByEvent.get(first.component) || [];
+  var other = dateRulesByEvent.get(last.component);
+  if (other && other !== rules) rules = rules.concat(other);
+  return rules.length && excludedEventSpan_(first, last, rules);
 }
 
 /**
  * Filter before consolidation and indexing. Materialize only the exclusions of a series,
  * so preview, Calendar writes and recovery of deleted instances share the same EXDATEs.
  */
-function excludeDateRanges_(components) {
-  var lastDay = excludedDateRanges.reduce(function (last, range) {
-    return range.to > last ? range.to : last;
-  }, "");
+function excludeDateRanges_(components, rules) {
   var overrides = new Map();
   var series = [];
   var kept = components.filter(function (component) {
@@ -175,7 +164,8 @@ function excludeDateRanges_(components) {
       return true;
     }
     if (!event.startDate) return true;
-    var excluded = excludedEventSpan_(event, event);
+    var excluded = excludedEventSpan_(event, event, rules);
+    if (!excluded) dateRulesByEvent.set(component, rules);
     if (event.isRecurrenceException()) {
       if (!overrides.has(event.uid)) overrides.set(event.uid, []);
       overrides.get(event.uid).push({ event: event, excluded: excluded });
@@ -201,11 +191,22 @@ function excludeDateRanges_(components) {
       if (item.excluded) exclude(original, property);
     });
 
+    // A title filter that only matched an override needs no expansion of the parent.
+    var lastDay = rules.reduce(function (last, rule) {
+      if (
+        rule.title != null &&
+        (event.summary == null || !ignoreTitleMatches_(rule.title, event.summary))
+      )
+        return last;
+      return rule.to > last ? rule.to : last;
+    }, "");
+    if (!lastDay) return;
+
     // For RDATE-only series the iterator lists the additional dates, not DTSTART.
     if (
       !component.hasProperty("rrule") &&
       !moved.has(exclusionWallTime_(event.startDate, start)) &&
-      excludedEventSpan_(event, event)
+      excludedEventSpan_(event, event, rules)
     )
       exclude(event.startDate, start);
 
@@ -219,7 +220,13 @@ function excludeDateRanges_(components) {
       if (moved.has(wall)) continue;
       var end = occurrence.clone();
       end.addDuration(duration);
-      if (overlapsExcludedDates_(wall, exclusionWallTime_(end, start))) exclude(occurrence, start);
+      var finish = exclusionWallTime_(end, start);
+      if (
+        rules.some(function (rule) {
+          return ignoreRuleMatches_(rule, event.summary, wall, finish);
+        })
+      )
+        exclude(occurrence, start);
     }
   });
   return kept;

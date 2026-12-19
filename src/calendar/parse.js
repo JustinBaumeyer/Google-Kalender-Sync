@@ -33,9 +33,36 @@ function parseResponses_(responses) {
         event.addPropertyWithValue("parentCal", calName);
       });
 
-    result = [].concat(allEvents, result);
+    // Keep source identity outside the iCal data and its change digest. Scope rules
+    // and recurrence exceptions before combining feeds that share a destination.
+    result = prepareSourceEvents_(allEvents, itm[2]).concat(result);
   }
 
+  result.forEach(function (event) {
+    if (event.hasProperty("recurrence-id")) {
+      let recID = new ICAL.Time.fromString(
+        event.getFirstPropertyValue("recurrence-id").toString(),
+        event.getFirstProperty("recurrence-id")
+      );
+      if (event.getFirstProperty("recurrence-id").getParameter("tzid")) {
+        let tz = event.getFirstProperty("recurrence-id").getParameter("tzid").toString();
+        if (tz in tzidreplace) {
+          tz = tzidreplace[tz];
+        }
+        let recUTCOffset = getUTCOffsetMillis_(tz) / -1000;
+        recID = recID.adjust(0, 0, 0, recUTCOffset).toString() + "Z";
+        event.updatePropertyWithValue("recurrence-id", recID);
+      }
+      icsEventsIds.push(event.getFirstPropertyValue("uid").toString() + "_" + recID);
+    } else {
+      icsEventsIds.push(event.getFirstPropertyValue("uid").toString());
+    }
+  });
+
+  return result;
+}
+
+function prepareSourceEvents_(result, sourceIndex) {
   if (onlyFutureEvents) {
     result = result.filter(function (event) {
       try {
@@ -60,20 +87,6 @@ function parseResponses_(responses) {
     });
   }
 
-  if (getIgnoreRules_().length > 0) {
-    result = result.filter(function (event) {
-      if (!isIgnoredEvent_(event)) return true;
-      // Remember the id so an already synced copy is removed during cleanup,
-      // even if it lies in the past or is a recurring series.
-      var uid = event.hasProperty("uid")
-        ? event.getFirstPropertyValue("uid").toString()
-        : // Same fallback id as below, so events without UID are matched too.
-          Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, event.toString()).toString();
-      ignoredEventIds.add(uid);
-      return false;
-    });
-  }
-
   result.forEach(function (event) {
     if (!event.hasProperty("uid")) {
       event.updatePropertyWithValue(
@@ -83,28 +96,27 @@ function parseResponses_(responses) {
     }
   });
 
-  if (hasExcludedDateRanges_()) result = excludeDateRanges_(result);
-
-  result.forEach(function (event) {
-    if (event.hasProperty("recurrence-id")) {
-      let recID = new ICAL.Time.fromString(
-        event.getFirstPropertyValue("recurrence-id").toString(),
-        event.getFirstProperty("recurrence-id")
-      );
-      if (event.getFirstProperty("recurrence-id").getParameter("tzid")) {
-        let tz = event.getFirstProperty("recurrence-id").getParameter("tzid").toString();
-        if (tz in tzidreplace) {
-          tz = tzidreplace[tz];
-        }
-        let recUTCOffset = getUTCOffsetMillis_(tz) / -1000;
-        recID = recID.adjust(0, 0, 0, recUTCOffset).toString() + "Z";
-        event.updatePropertyWithValue("recurrence-id", recID);
-      }
-      icsEventsIds.push(event.getFirstPropertyValue("uid").toString() + "_" + recID);
-    } else {
-      icsEventsIds.push(event.getFirstPropertyValue("uid").toString());
-    }
+  var rules = getIgnoreRules_().filter(function (rule) {
+    return rule.sourceIndex == null || rule.sourceIndex === sourceIndex;
   });
-
-  return result;
+  var legacy = rules.filter(function (rule) {
+    return !rule.from && rule.sourceIndex == null;
+  });
+  var scoped = rules.filter(function (rule) {
+    return !rule.from && rule.sourceIndex != null;
+  });
+  if (legacy.length || scoped.length) {
+    result = result.filter(function (event) {
+      // Only the original global title/time rules override past-event retention.
+      if (legacy.length && event.hasProperty("summary") && isIgnoredEvent_(event, legacy)) {
+        ignoredEventIds.add(String(event.getFirstPropertyValue("uid")));
+        return false;
+      }
+      return !scoped.length || !isIgnoredEvent_(event, scoped);
+    });
+  }
+  var dated = rules.filter(function (rule) {
+    return !!rule.from;
+  });
+  return dated.length ? excludeDateRanges_(result, dated) : result;
 }
