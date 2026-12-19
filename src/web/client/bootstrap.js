@@ -56,7 +56,7 @@ $("addSource").onclick = () => {
   setDirty();
 };
 $("addRule").onclick = () => {
-  addRule();
+  addRule().focus();
   setDirty();
 };
 $("editSettings").onclick = () => showSettings(true);

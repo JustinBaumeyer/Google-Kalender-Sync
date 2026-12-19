@@ -327,14 +327,24 @@ function checkSkipEvent_(event, icalEvent) {
         //At least one instance is in the future
         newStartDate.timezone = icalEvent.startDate.timezone;
         var diff = newStartDate.subtractDate(icalEvent.startDate);
-        icalEvent.endDate.addDuration(diff);
         var newEndDate = icalEvent.endDate;
+        newEndDate.addDuration(diff);
         icalEvent.endDate = newEndDate;
         icalEvent.startDate = newStartDate;
 
         var rrule = event.getFirstProperty("rrule");
-        var recur = rrule.getFirstValue();
-        if (recur.isByCount()) {
+        var recur = rrule && rrule.getFirstValue();
+        if (recur && recur.isByCount()) {
+          // COUNT includes excluded slots. The expansion above already skipped them,
+          // so count the original rule up to the new start to avoid extending the series.
+          if (event.hasProperty("exdate")) {
+            var slots = recur.iterator(dtstart);
+            countskipped = 0;
+            while ((next = slots.next()) && next.compare(newStartDate) < 0) {
+              if (countskipped % 100 == 0) checkSyncBudget_();
+              countskipped++;
+            }
+          }
           recur.count -= countskipped;
           rrule.setValue(recur);
         }

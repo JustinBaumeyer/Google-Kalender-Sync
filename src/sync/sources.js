@@ -43,7 +43,7 @@ function fetchSourceCalendars_(sourceCalendarURLs, fetchRoster) {
             return getColleagueRosterICal_(colleague, true);
           })
         : getColleagueRosterICal_(colleague);
-      result.push([teamContent, colorId]);
+      result.push([teamContent, colorId, source[2]]);
     } else if (source[0] == "ROSTER") {
       if (!isRosterSourceActive_()) {
         inactiveSources++;
@@ -51,7 +51,7 @@ function fetchSourceCalendars_(sourceCalendarURLs, fetchRoster) {
       }
       if (rosterFeedCache === undefined) rosterFeedCache = getRosterICal_();
       var rosterContent = rosterFeedCache;
-      if (rosterContent != null) result.push([rosterContent, colorId]);
+      if (rosterContent != null) result.push([rosterContent, colorId, source[2]]);
       else failedSources++;
     } else {
       var urlContent = null;
@@ -64,7 +64,7 @@ function fetchSourceCalendars_(sourceCalendarURLs, fetchRoster) {
         log_("Could not load subscription: " + ((err && err.message) || err));
       }
 
-      if (urlContent != null) result.push([urlContent, colorId]);
+      if (urlContent != null) result.push([urlContent, colorId, source[2]]);
       else failedSources++;
     }
   }

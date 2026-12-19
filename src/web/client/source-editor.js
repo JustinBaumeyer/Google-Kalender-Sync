@@ -39,7 +39,7 @@ function sourceRow() {
 }
 function addSource(raw, open) {
   const { row, grid, name: rowName, target: rowTarget } = sourceRow();
-  row.dataset.sourceRow = "";
+  row.dataset.sourceRow = String(fieldCounter++);
   row.open = !!open;
   const kind = field(
     grid,
@@ -101,7 +101,8 @@ function addSource(raw, open) {
           ? person && person.value
             ? "Dienstplan von " + person.textContent.replace(/ · ID \d+$/, "")
             : "Dienstplan einer anderen Person"
-          : (/^[a-z]+:\/\/([^/?#]+)/i.exec(url.value.trim()) || [])[1] || "Kalender-Abo";
+          : (/^[a-z]+:\/\/(?:[^/?#]*@)?([^/?#]+)/i.exec(url.value.trim()) || [])[1] ||
+            "Kalender-Abo";
     const chosen = calendarChoices.find((cal) => cal.id === target.value);
     rowTarget.textContent =
       target.value === "__new"
@@ -188,11 +189,31 @@ function normalizedDay(value) {
 function normalizedTime(value) {
   return value == null ? "" : String(value).replace(/^(\d):/, "0$1:");
 }
+// Keep the selection tied to its source row while the draft is edited. Only the
+// position in the saved source list goes into a rule, never the subscription URL.
+function ruleSourceOptions(control, selected = control.value) {
+  const options = [new Option("Alle Quellen", "")];
+  Array.from(sourceReaders.keys()).forEach((row, index) => {
+    const name = row.querySelector(".source-name").textContent;
+    const target = row.querySelector(".source-target").textContent;
+    options.push(new Option(index + 1 + ". " + name + " → " + target, row.dataset.sourceRow));
+  });
+  if (selected && !options.some((option) => option.value === selected))
+    options.push(new Option("Quelle entfernt – bitte neu wählen", selected));
+  control.replaceChildren(...options);
+  control.value = selected;
+}
 function addRule(raw = "") {
   if (raw == null) raw = "";
   const { row, grid } = editorRow($("rules"), "Ausblendregel", ruleReaders);
   row.dataset.ruleRow = "";
   const original = typeof raw === "string" || raw.$regex !== undefined ? { title: raw } : raw;
+  const source = field(grid, "Kalenderquelle", element("select"));
+  source.dataset.ruleSource = "";
+  const selected = Array.from(sourceReaders.keys())[original.sourceIndex];
+  ruleSourceOptions(source, selected ? selected.dataset.sourceRow : "");
+  const from = field(grid, "Von", input("date", original.from));
+  const to = field(grid, "Bis einschließlich", input("date", original.to));
   const pattern = original.title && typeof original.title === "object" ? original.title : null;
   const mode = field(
     grid,
@@ -209,7 +230,7 @@ function addRule(raw = "") {
     grid,
     "Titel oder Suchmuster",
     input("text", pattern ? pattern.$regex : original.title || ""),
-    "Leer lassen, wenn nur Tag oder Uhrzeit zählen sollen."
+    "Leer lassen, wenn der Titel keine Rolle spielt."
   );
   const flags = field(
     grid,
@@ -225,11 +246,37 @@ function addRule(raw = "") {
   };
   mode.onchange = updateMode;
   updateMode();
-  const view = () => [mode.value, title.value, flags.value, day.value, start.value, end.value];
+  const view = () => [
+    from.value,
+    to.value,
+    mode.value,
+    title.value,
+    flags.value,
+    day.value,
+    start.value,
+    end.value
+  ];
   const initial = JSON.stringify(view());
   ruleReaders.set(row, () => {
-    if (!title.value.trim() && !day.value && !start.value && !end.value)
-      invalid(title, "Bitte mindestens einen Titel, Wochentag oder eine Uhrzeit angeben.");
+    const sourceIndex = source.value
+      ? Array.from(sourceReaders.keys()).findIndex(
+          (item) => item.dataset.sourceRow === source.value
+        )
+      : undefined;
+    if (sourceIndex === -1)
+      invalid(source, "Bitte eine neue Kalenderquelle wählen oder die Ausblendregel entfernen.");
+    if (to.value && !from.value) invalid(from, "Bitte ein Anfangsdatum wählen.");
+    if (from.value && !to.value) invalid(to, "Bitte ein Enddatum wählen.");
+    if (to.value < from.value) invalid(to, "Das Enddatum darf nicht vor dem Anfangsdatum liegen.");
+    if (
+      !source.value &&
+      !from.value &&
+      !title.value.trim() &&
+      !day.value &&
+      !start.value &&
+      !end.value
+    )
+      invalid(title, "Bitte mindestens ein Kriterium für die Ausblendregel angeben.");
     let match = title.value;
     if (mode.value === "regex" && match) {
       try {
@@ -239,14 +286,21 @@ function addRule(raw = "") {
       }
       match = { $regex: match, $flags: flags.value };
     }
-    if (JSON.stringify(view()) === initial) return copy(raw);
+    if (JSON.stringify(view()) === initial && sourceIndex === original.sourceIndex)
+      return copy(raw);
     const result = {};
-    if (title.value) result.title = match;
+    if (sourceIndex !== undefined) result.sourceIndex = sourceIndex;
+    if (from.value) {
+      result.from = from.value;
+      result.to = to.value;
+    }
+    if (title.value.trim()) result.title = match;
     if (day.value) result.weekday = day.value;
     if (start.value) result.start = start.value;
     if (end.value) result.end = end.value;
     return Object.keys(result).length === 1 && result.title !== undefined ? result.title : result;
   });
+  return source;
 }
 /**
  * Roster settings only appear while a roster is among the sources: "own" needs the own
@@ -264,6 +318,9 @@ function updateRosterVisibility() {
   document.querySelectorAll("#preferences [data-roster]").forEach((node) => {
     node.hidden = !show[node.dataset.roster];
   });
+  $("rules")
+    .querySelectorAll("[data-rule-source]")
+    .forEach((control) => ruleSourceOptions(control));
   // An area that just went away hands over to the sources.
   showTab(settingsTab);
 }

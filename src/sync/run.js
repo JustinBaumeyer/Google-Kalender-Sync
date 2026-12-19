@@ -195,11 +195,11 @@ function runSync_() {
  */
 function condenseCalendarMap_(calendarMap) {
   var byTarget = new Map();
-  for (var mapping of calendarMap) {
+  for (var [sourceIndex, mapping] of calendarMap.entries()) {
     var key = mapping[3] ? "id:" + mapping[3] : "name:" + mapping[1];
     if (!byTarget.has(key))
       byTarget.set(key, mapping.length > 3 ? [mapping[1], [], mapping[3]] : [mapping[1], []]);
-    byTarget.get(key)[1].push([mapping[0], mapping[2]]);
+    byTarget.get(key)[1].push([mapping[0], mapping[2], sourceIndex]);
   }
   return Array.from(byTarget.values());
 }

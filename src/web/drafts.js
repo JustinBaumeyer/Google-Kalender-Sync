@@ -35,7 +35,7 @@ function withDraftPreferences_(input, operation) {
       oldTimeZone = targetCalendarTimeZone;
     try {
       var draft = decodePreferences_(JSON.stringify((input && input.settings) || {}));
-      validatePreferences_(draft);
+      validatePreferences_(draft, original.sourceCalendars);
       if (input && input.rosterUserToken !== undefined && typeof input.rosterUserToken != "string")
         throw new Error("Der Dienstplan-Token ist ungültig.");
       var settings = Object.assign({}, original, draft);

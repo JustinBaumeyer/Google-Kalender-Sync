@@ -1234,3 +1234,72 @@ test('the template fields mark their parts in place and preview the duty the las
     assert.deepEqual(errors,[]);
   } finally {await page.close();}
 });
+
+test('mobile Ausblendregeln combine a source, dates and title, validate and round-trip', async () => {
+  const sources=[['ROSTER','Dienstplan'],['webcal://uni.example/secret-key','Dienstplan']];
+  const {page, server, errors} = await open({sourceCalendars:sources,ignoreEvents:['Privat']}, {width:390,height:844});
+  try {
+    await realUi(page);
+    await page.locator('#tab-rules').click();
+    const add = page.getByRole('button',{name:'Regel hinzufügen'});
+    const submit = page.getByRole('button',{name:'Einstellungen speichern',exact:true});
+    const rule = page.locator('[data-rule-row]').last();
+    const source = rule.getByLabel('Kalenderquelle',{exact:true});
+    const from = rule.getByLabel('Von',{exact:true});
+    const to = rule.getByLabel('Bis einschließlich',{exact:true});
+    await add.click();
+    assert.deepEqual(await source.locator('option').allTextContents(),
+      ['Alle Quellen','1. Eigener Dienstplan → Dienstplan','2. uni.example → Dienstplan']);
+    await source.selectOption({index:2});
+    await rule.getByLabel('Titel oder Suchmuster',{exact:true}).fill('Chemie');
+    await from.fill('2099-01-03');
+    await submit.click();
+    assert.equal(await to.evaluate(input=>input.validationMessage),'Bitte ein Enddatum wählen.');
+    await to.fill('2099-01-02');
+    await submit.click();
+    assert.match(await to.evaluate(input=>input.validationMessage),/nicht vor/);
+    const rules = () => JSON.parse(JSON.stringify(server.getAppState().settings.ignoreEvents));
+    assert.deepEqual(rules(),['Privat']);
+    await to.fill('2099-01-03');
+    await add.click();
+    await from.fill('2099-02-01');
+    await to.fill('2099-02-14');
+    await save(page);
+    const scoped={sourceIndex:1,title:'Chemie',from:'2099-01-03',to:'2099-01-03'};
+    assert.deepEqual(rules(),['Privat',scoped,{from:'2099-02-01',to:'2099-02-14'}]);
+    assert.equal(await from.inputValue(),'2099-02-01');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
+    await rule.getByRole('button',{name:'Ausblendregel entfernen'}).click();
+    assert.match(await source.locator('option:checked').innerText(),/uni.example/);
+    await save(page);
+    assert.deepEqual(rules(),['Privat',scoped]);
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
+});
+
+test('rule source selection follows draft rows and never silently falls back to all sources',async()=>{
+  const {page,server,errors}=await open({sourceCalendars:[['ROSTER','Dienstplan'],['TEAM_ROSTER:456','Dienstplan',5,'calendar-'+alice,'Alex Meyer']]});
+  try {
+    await page.locator('#addSource').click();
+    await page.locator('[data-source-row]').last().getByLabel('Adresse des Kalender-Abos').fill('https://uni.example/secret');
+    await page.locator('#addRule').click();
+    await page.locator('[data-source-row]').last().locator('[data-calendar-target]').selectOption('calendar-'+alice);
+    const source=page.getByLabel('Kalenderquelle',{exact:true});
+    assert.match((await source.locator('option').allTextContents())[2],/Alex Meyer/);
+    await source.selectOption({index:3});
+    const remove=page.getByRole('button',{name:'Quelle entfernen',exact:true});
+    await remove.first().click();
+    await save(page);
+    const rules=()=>JSON.parse(JSON.stringify(server.getAppState().settings.ignoreEvents));
+    assert.deepEqual(rules(),[{sourceIndex:1}]);
+    assert.match(await source.locator('option:checked').innerText(),/uni.example/);
+    await remove.last().click();
+    await page.getByRole('button',{name:'Einstellungen speichern',exact:true}).click();
+    assert.match(await source.evaluate(input=>input.validationMessage),/neue Kalenderquelle/);
+    assert.deepEqual(rules(),[{sourceIndex:1}]);
+    await source.selectOption({index:1});
+    await save(page);
+    assert.deepEqual(rules(),[{sourceIndex:0}]);
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
+});

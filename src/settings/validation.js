@@ -1,4 +1,11 @@
-function validatePreferences_(settings) {
+function validCalendarDate_(value) {
+  if (typeof value != "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000"))
+    return false;
+  var date = new Date(value + "T00:00:00Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) == value;
+}
+
+function validatePreferences_(settings, savedSources) {
   if (!settings || typeof settings != "object" || Array.isArray(settings))
     throw new Error("Die Einstellungen haben ein ungültiges Format");
   Object.keys(settings).forEach(function (name) {
@@ -83,6 +90,7 @@ function validatePreferences_(settings) {
     })
   )
     throw new Error("Planungsgruppen müssen Nummern sein");
+  var sources = settings.sourceCalendars || savedSources || preferenceDefaults.sourceCalendars;
   if (
     settings.ignoreEvents &&
     !settings.ignoreEvents.every(function (rule) {
@@ -90,10 +98,26 @@ function validatePreferences_(settings) {
       if (!rule || typeof rule != "object" || Array.isArray(rule)) return false;
       if (
         Object.keys(rule).some(function (key) {
-          return ["title", "weekday", "start", "end"].indexOf(key) == -1;
+          return (
+            ["title", "weekday", "start", "end", "from", "to", "sourceIndex"].indexOf(key) == -1
+          );
         })
       )
         return false;
+      if (
+        "sourceIndex" in rule &&
+        (!Number.isInteger(rule.sourceIndex) ||
+          rule.sourceIndex < 0 ||
+          rule.sourceIndex >= sources.length)
+      )
+        throw new Error("Die Kalenderquelle einer Ausblendregel ist ungültig.");
+      if (
+        ("from" in rule || "to" in rule) &&
+        (!validCalendarDate_(rule.from) || !validCalendarDate_(rule.to) || rule.from > rule.to)
+      )
+        throw new Error(
+          "Jeder Zeitraum braucht ein gültiges Anfangs- und Enddatum in dieser Reihenfolge."
+        );
       if (rule.title != null && typeof rule.title != "string" && !(rule.title instanceof RegExp))
         return false;
       if (

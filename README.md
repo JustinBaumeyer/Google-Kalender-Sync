@@ -26,6 +26,34 @@ Die Einstellungen sind in sechs Reiter gegliedert: **Quellen**, **Dienstplan** (
 übernommen wird, und sich zum Ändern aufklappen lässt. Die Reiter „Dienstplan“ und „Vorlagen“ gibt es
 nur, solange ein Dienstplan unter den Quellen ist.
 
+### Termine nach Kalenderquelle und Zeitraum ausblenden
+
+Unter **Einstellungen → Ausblenden → Termine ausblenden → Regel hinzufügen** lassen sich
+Kalenderquelle, Zeitraum, Titel oder Suchmuster, Wochentag und Uhrzeiten kombinieren.
+Alle ausgefüllten Felder einer Regel müssen passen. Sobald eine Regel zutrifft, entfällt der
+Termin in Vorschau und Sync. Für weitere Zeiträume jeweils eine eigene Regel hinzufügen.
+
+- **Kalenderquelle** zeigt die Quellen in derselben Reihenfolge wie unter **Quellen**, jeweils
+  mit ihrem Zielkalender. „Alle Quellen“ ist voreingestellt. Wählst du nur eine Quelle, entfallen
+  alle ihre Termine. Andere Quellen bleiben sichtbar, auch bei demselben Zielkalender.
+- **Von** und **Bis einschließlich** entweder beide leer lassen oder beide ausfüllen.
+  Für einen einzelnen Tag zweimal dasselbe Datum wählen. Maßgeblich ist die Zeitzone des
+  Zielkalenders. Ein Nachtdienst, der am ersten Tag um 00:00 Uhr endet, bleibt sichtbar.
+  Endet er um 06:00 Uhr, überschneidet er sich mit dem Zeitraum und entfällt ganz,
+  wenn auch die übrigen Kriterien passen.
+- Bei einer Serie prüft eine Regel mit Zeitraum jedes Vorkommen einzeln. Ohne Zeitraum
+  gelten die bisherigen Regeln für die Serie anhand ihres ersten Termins.
+
+Um während der Semesterferien nur Chemievorlesungen auszublenden, wähle das Hochschul-Abo,
+trage die Ferientage ein und gib unter **Titel oder Suchmuster** „Chemie“ ein. Andere
+Vorlesungen und der Dienstplan bleiben sichtbar.
+
+Für bereits übernommene Einzeltermine mit Quellen- oder Datumsfilter gelten die Einstellungen
+unter **Abgleich** zum Entfernen fehlender und vergangener Termine. Bestehende Serien ändern
+sich bei einzelnen Ausnahmen, wenn **Geänderte Termine aktualisieren** aktiv ist.
+Nach dem Entfernen einer Regel kann der nächste Sync die Termine wieder übernehmen,
+sofern die Quelle sie noch liefert und die übrigen Regeln sie zulassen.
+
 ### Titel und Beschreibung anpassen
 
 Unter Einstellungen → **Vorlagen** lassen sich der Titel eigener Dienste,
