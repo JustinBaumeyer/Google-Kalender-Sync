@@ -26,6 +26,22 @@ Die Einstellungen sind in sechs Reiter gegliedert: **Quellen**, **Dienstplan** (
 übernommen wird, und sich zum Ändern aufklappen lässt. Die Reiter „Dienstplan“ und „Vorlagen“ gibt es
 nur, solange ein Dienstplan unter den Quellen ist.
 
+### Termine für einen Zeitraum ausblenden
+
+Unter **Einstellungen → Ausblenden → Termine ausblenden** mit **Zeitraum hinzufügen** ein
+Anfangs- und Enddatum wählen und speichern. Beide Tage zählen mit. Für einen einzelnen Tag
+in beide Felder dasselbe Datum eintragen. Du kannst mehrere Zeiträume hinzufügen und einzeln
+entfernen. Sie gelten für alle deine Quellen in der Zeitzone des jeweiligen Zielkalenders.
+
+Die Vorschau und der Sync lassen jeden Termin aus, der sich mit dem Zeitraum überschneidet.
+Ein Nachtdienst, der am ersten Tag um 00:00 Uhr endet, bleibt sichtbar. Endet er um 06:00 Uhr,
+entfällt er ganz. Bei einer Serie entfallen nur die betroffenen Einzeltermine.
+
+Für bereits übernommene Einzeltermine gelten die Einstellungen unter **Abgleich** zum Entfernen
+fehlender und vergangener Termine. Bestehende Serien ändern sich, wenn **Geänderte Termine
+aktualisieren** aktiv ist. Nach dem Entfernen eines Zeitraums kann der nächste Sync die Termine
+wieder übernehmen, sofern die Quelle sie noch liefert und die übrigen Regeln sie zulassen.
+
 ### Titel und Beschreibung anpassen
 
 Unter Einstellungen → **Vorlagen** lassen sich der Titel eigener Dienste,

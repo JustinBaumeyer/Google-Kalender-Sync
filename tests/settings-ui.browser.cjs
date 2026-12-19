@@ -1234,3 +1234,37 @@ test('the template fields mark their parts in place and preview the duty the las
     assert.deepEqual(errors,[]);
   } finally {await page.close();}
 });
+
+test('Termine ausblenden validates, saves and removes date ranges alongside title rules', async () => {
+  const {page, server, errors} = await open({ignoreEvents:['Privat']}, {width:390,height:844});
+  try {
+    await realUi(page);
+    await page.locator('#tab-rules').click();
+    const add = page.getByRole('button',{name:'Zeitraum hinzufügen'});
+    const submit = page.getByRole('button',{name:'Einstellungen speichern',exact:true});
+    const from = page.getByLabel('Von',{exact:true});
+    const to = page.getByLabel('Bis einschließlich',{exact:true});
+    await add.click();
+    await from.fill('2099-01-03');
+    await submit.click();
+    assert.equal(await to.evaluate(input=>input.validationMessage),'Bitte ein Enddatum wählen.');
+    await to.fill('2099-01-02');
+    await submit.click();
+    assert.match(await to.evaluate(input=>input.validationMessage),/nicht vor/);
+    assert.equal(server.getAppState().settings.excludedDateRanges.length,0);
+    await to.fill('2099-01-03');
+    await add.click();
+    await from.last().fill('2099-02-01');
+    await to.last().fill('2099-02-14');
+    await save(page);
+    const ranges = () => JSON.parse(JSON.stringify(server.getAppState().settings.excludedDateRanges));
+    assert.deepEqual(ranges(),[{from:'2099-01-03',to:'2099-01-03'},{from:'2099-02-01',to:'2099-02-14'}]);
+    assert.equal(await from.last().inputValue(),'2099-02-01');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
+    await page.getByRole('button',{name:'Zeitraum entfernen'}).first().click();
+    await save(page);
+    assert.deepEqual(ranges(),[{from:'2099-02-01',to:'2099-02-14'}]);
+    assert.deepEqual(Array.from(server.getAppState().settings.ignoreEvents),['Privat']);
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
+});

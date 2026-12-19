@@ -122,3 +122,105 @@ function isIgnoredEvent_(event) {
     return rule.title != null || rule.weekday != null || rule.start != null || rule.end != null;
   });
 }
+
+function hasExcludedDateRanges_() {
+  return typeof excludedDateRanges !== "undefined" && excludedDateRanges.length > 0;
+}
+
+/** ISO wall time in the destination calendar. Dates and floating times already use its clock. */
+function exclusionWallTime_(time, property) {
+  if (time.isDate) return time.toString() + "T00:00:00";
+  var zone = targetCalendarTimeZone || rosterTimeZone || Session.getScriptTimeZone();
+  var format = "yyyy-MM-dd'T'HH:mm:ss";
+  if (time.zone.tzid == "UTC") return Utilities.formatDate(time.toJSDate(), zone, format);
+  var source = property.getParameter("tzid");
+  source = tzidreplace[source] || source;
+  if (!source || source == zone || tzids.indexOf(source) == -1) return time.toString();
+  return Utilities.formatDate(Utilities.parseDate(time.toString(), source, format), zone, format);
+}
+
+/** DTEND is exclusive, including on all-day events. A point event still has a start day. */
+function overlapsExcludedDates_(start, end) {
+  var day = start.slice(0, 10);
+  return excludedDateRanges.some(function (range) {
+    return day <= range.to && (day >= range.from || end > range.from + "T00:00:00");
+  });
+}
+
+/** Also check the combined span before merging across a gap. */
+function excludedEventSpan_(first, last) {
+  return overlapsExcludedDates_(
+    exclusionWallTime_(first.startDate, first.component.getFirstProperty("dtstart")),
+    exclusionWallTime_(
+      last.endDate,
+      last.component.getFirstProperty("dtend") || last.component.getFirstProperty("dtstart")
+    )
+  );
+}
+
+/**
+ * Filter before consolidation and indexing. Materialize only the exclusions of a series,
+ * so preview, Calendar writes and recovery of deleted instances share the same EXDATEs.
+ */
+function excludeDateRanges_(components) {
+  var lastDay = excludedDateRanges.reduce(function (last, range) {
+    return range.to > last ? range.to : last;
+  }, "");
+  var overrides = new Map();
+  var series = [];
+  var kept = components.filter(function (component) {
+    var event = new ICAL.Event(component, { exceptions: [] });
+    if (!event.isRecurrenceException() && event.isRecurring()) {
+      series.push(event);
+      return true;
+    }
+    if (!event.startDate) return true;
+    var excluded = excludedEventSpan_(event, event);
+    if (event.isRecurrenceException()) {
+      if (!overrides.has(event.uid)) overrides.set(event.uid, []);
+      overrides.get(event.uid).push({ event: event, excluded: excluded });
+    }
+    return !excluded;
+  });
+
+  series.forEach(function (event) {
+    var component = event.component;
+    var start = component.getFirstProperty("dtstart");
+    var moved = new Set();
+    function exclude(time, property) {
+      var date = component.addPropertyWithValue("exdate", time.clone());
+      var zone = property.getParameter("tzid");
+      if (zone && !time.isDate && time.zone.tzid != "UTC") date.setParameter("tzid", zone);
+    }
+    // A moved instance is decided by its actual time, even if its original slot is
+    // beyond the last excluded day. Suppress that original slot if the move is hidden.
+    (overrides.get(event.uid) || []).forEach(function (item) {
+      var original = item.event.recurrenceId;
+      var property = item.event.component.getFirstProperty("recurrence-id");
+      moved.add(exclusionWallTime_(original, property));
+      if (item.excluded) exclude(original, property);
+    });
+
+    // For RDATE-only series the iterator lists the additional dates, not DTSTART.
+    if (
+      !component.hasProperty("rrule") &&
+      !moved.has(exclusionWallTime_(event.startDate, start)) &&
+      excludedEventSpan_(event, event)
+    )
+      exclude(event.startDate, start);
+
+    var iterator = event.iterator();
+    var duration = event.duration;
+    var occurrence;
+    for (var n = 0; (occurrence = iterator.next()); n++) {
+      if (n % 100 == 0) checkSyncBudget_();
+      var wall = exclusionWallTime_(occurrence, start);
+      if (wall.slice(0, 10) > lastDay) break;
+      if (moved.has(wall)) continue;
+      var end = occurrence.clone();
+      end.addDuration(duration);
+      if (overlapsExcludedDates_(wall, exclusionWallTime_(end, start))) exclude(occurrence, start);
+    }
+  });
+  return kept;
+}

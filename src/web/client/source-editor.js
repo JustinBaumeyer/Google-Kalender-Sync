@@ -188,6 +188,18 @@ function normalizedDay(value) {
 function normalizedTime(value) {
   return value == null ? "" : String(value).replace(/^(\d):/, "0$1:");
 }
+function addDateRange(range = {}) {
+  const { row, grid } = editorRow($("dateRanges"), "Zeitraum", dateRangeReaders);
+  const from = field(grid, "Von", input("date", range.from));
+  const to = field(grid, "Bis einschließlich", input("date", range.to));
+  dateRangeReaders.set(row, () => {
+    if (!from.value) invalid(from, "Bitte ein Anfangsdatum wählen.");
+    if (!to.value) invalid(to, "Bitte ein Enddatum wählen.");
+    if (to.value < from.value) invalid(to, "Das Enddatum darf nicht vor dem Anfangsdatum liegen.");
+    return { from: from.value, to: to.value };
+  });
+  return from;
+}
 function addRule(raw = "") {
   if (raw == null) raw = "";
   const { row, grid } = editorRow($("rules"), "Ausblendregel", ruleReaders);
@@ -270,6 +282,9 @@ function updateRosterVisibility() {
 function renderLists() {
   sourceReaders.clear();
   ruleReaders.clear();
+  dateRangeReaders.clear();
+  $("dateRanges").replaceChildren();
+  current.settings.excludedDateRanges.forEach(addDateRange);
   $("sources").replaceChildren();
   $("rules").replaceChildren();
   // Each line is closed until it is needed: a calendar that still has to be chosen opens it.
@@ -278,6 +293,7 @@ function renderLists() {
   );
   updateRosterVisibility();
   current.settings.ignoreEvents.forEach(addRule);
+  readers.set("excludedDateRanges", () => Array.from(dateRangeReaders.values(), (read) => read()));
   const codes = input("text", current.settings.rosterIgnoreList.join(", "));
   codes.dataset.preference = "rosterIgnoreList";
   field(

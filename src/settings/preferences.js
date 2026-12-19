@@ -15,6 +15,7 @@ var preferenceDefaults = {
   consolidateEvents: true,
   consolidateMaxGapMinutes: 0,
   ignoreEvents: [],
+  excludedDateRanges: [],
   // No longer read: the roster is used when it is among the sources. Kept so settings
   // saved with it stay valid; see upgradeSavedPreferences_.
   addRosterToCal: true,

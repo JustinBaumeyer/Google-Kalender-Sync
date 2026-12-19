@@ -81,6 +81,11 @@ function parseResponses_(responses) {
         Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, event.toString()).toString()
       );
     }
+  });
+
+  if (hasExcludedDateRanges_()) result = excludeDateRanges_(result);
+
+  result.forEach(function (event) {
     if (event.hasProperty("recurrence-id")) {
       let recID = new ICAL.Time.fromString(
         event.getFirstPropertyValue("recurrence-id").toString(),

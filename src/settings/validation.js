@@ -1,3 +1,10 @@
+function validCalendarDate_(value) {
+  if (typeof value != "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000"))
+    return false;
+  var date = new Date(value + "T00:00:00Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) == value;
+}
+
 function validatePreferences_(settings) {
   if (!settings || typeof settings != "object" || Array.isArray(settings))
     throw new Error("Die Einstellungen haben ein ungültiges Format");
@@ -116,6 +123,21 @@ function validatePreferences_(settings) {
     })
   )
     throw new Error("Eine Ausblendregel enthält ungültige Werte");
+  if (
+    settings.excludedDateRanges &&
+    !settings.excludedDateRanges.every(function (range) {
+      return (
+        range &&
+        Object.keys(range).length == 2 &&
+        validCalendarDate_(range.from) &&
+        validCalendarDate_(range.to) &&
+        range.from <= range.to
+      );
+    })
+  )
+    throw new Error(
+      "Jeder Zeitraum braucht ein gültiges Anfangs- und Enddatum in dieser Reihenfolge."
+    );
   var serialized = encodePreferences_(settings);
   if (byteLength_(serialized) > 9000)
     throw new Error("Die Einstellungen überschreiten den verfügbaren Speicherplatz");

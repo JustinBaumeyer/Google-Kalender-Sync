@@ -12,7 +12,8 @@ let current,
   previewChecked = false;
 const readers = new Map(),
   sourceReaders = new Map(),
-  ruleReaders = new Map();
+  ruleReaders = new Map(),
+  dateRangeReaders = new Map();
 let annualReport = null,
   annualDutyPage = 0,
   annualDutyFilter = "all";

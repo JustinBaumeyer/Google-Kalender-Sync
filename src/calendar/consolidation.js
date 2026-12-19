@@ -81,7 +81,12 @@ function consolidateVevents_(vevents) {
   singles.forEach(function (item) {
     var key = item.summary + "|" + item.event.startDate.isDate;
     var prev = item.summary ? lastByKey[key] : null;
-    if (prev && item.event.startDate.toUnixTime() <= prev.event.endDate.toUnixTime() + gapSeconds) {
+    if (
+      prev &&
+      item.event.startDate.toUnixTime() <= prev.event.endDate.toUnixTime() + gapSeconds &&
+      // Even a large allowed gap must not join two events across an excluded day.
+      !(gapSeconds && hasExcludedDateRanges_() && excludedEventSpan_(prev.event, item.event))
+    ) {
       if (item.event.endDate.toUnixTime() > prev.event.endDate.toUnixTime()) {
         var newEnd = item.event.endDate;
         if (!newEnd.isDate && prev.event.startDate.zone && newEnd.zone != prev.event.startDate.zone)
